@@ -179,6 +179,18 @@ const ACHIEVEMENTS = {
         icon: "bx-cloud-upload",
         hint: "Set up cloud synchronization via the gear icon."
     },
+    new_year_eve: {
+        title: "Happy New Year!",
+        desc: "Spending New Year's Eve on the hub? Here's to another great year!",
+        icon: "bxs-party",
+        isHidden: true
+    },
+    birthday_guest: {
+        title: "Birthday Guest",
+        desc: "You visited on December 2nd — kiwwij's birthday! Thanks for stopping by!",
+        icon: "bxs-cake",
+        isHidden: true
+    },
 };
 
 const TOTAL_ACHIEVEMENTS = Object.keys(ACHIEVEMENTS).length;
