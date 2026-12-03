@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kiwwij | Projects Hub</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📂</text></svg>">
+    
+    <script>
+        (function () {
+            try {
+                const saved = localStorage.getItem('theme');
+                const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (saved === 'dark' || (!saved && systemDark)) {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 
@@ -119,25 +132,28 @@
         </main>
         
         <footer>
-            <span id="toggle-dates-btn" title="Toggle creation dates" style="cursor: pointer; opacity: 0.7; transition: 0.3s; display: inline-flex; align-items: center; font-size: 1.2rem;">
-                <i class='bx bx-calendar'></i>
-            </span>
-            <span>•</span>
-            <a href="https://github.com/kiwwij" target="_blank">
-                <i class='bx bxl-github'></i> GitHub
-            </a>
-            <span>•</span>
-            <a href="html/kiwwij's-social-media-links.html" target="_blank">
-                <i class='bx bx-link-alt'></i> Socials
-            </a>
-            <span>•</span>
-            <span id="current-year"></span>
-            <span>•</span>
-            <span id="achievement-progress" class="ach-progress" title="Achievements">🏆 0/12</span>
-            <span>•</span>
-            <span id="time-tracker" class="ach-progress" title="Time spent on hub">
-                <i class='bx bx-time-five'></i> 0m
-            </span>
+            <div class="footer-links">
+                <span id="toggle-dates-btn" title="Toggle creation dates" class="footer-icon-btn">
+                    <i class='bx bx-calendar'></i>
+                </span>
+                <span>•</span>
+                <a href="https://github.com/kiwwij" target="_blank">
+                    <i class='bx bxl-github'></i> GitHub
+                </a>
+                <span>•</span>
+                <a href="html/kiwwij's-social-media-links.html" target="_blank">
+                    <i class='bx bx-link-alt'></i> Socials
+                </a>
+                <span>•</span>
+                <span id="achievement-progress" class="ach-progress" title="Achievements">🏆 0/12</span>
+                <span>•</span>
+                <span id="time-tracker" class="ach-progress" title="Time spent on hub">
+                    <i class='bx bx-time-five'></i> 0m
+                </span>
+            </div>
+            <div class="footer-copyright">
+                <span id="copyright-text"></span>
+            </div>
         </footer>
     </div>
     

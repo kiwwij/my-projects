@@ -934,12 +934,12 @@ const database = {
   },
 
   "2026-12": {
-    income: { fix: 0, extra: 0 },
+    income: { fix: 5880.56, extra: 6030.15 },
 
     weeks: {
       1: {
-        /* Продукты */ food: 0,
-        /* Вкусняшки */ snacks: 0,
+        /* Продукты */ food: 345,
+        /* Вкусняшки */ snacks: 233,
         /* Рестораны */ dining: 0,
         /* Проезд */ transport: 0,
         /* Жильё */ rent: 0,

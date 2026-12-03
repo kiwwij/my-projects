@@ -1,75 +1,75 @@
 const ACHIEVEMENTS = {
-    gambler: { 
-        title: "The Gambler", 
-        desc: "You're feeling lucky today, aren't you?", 
-        icon: "bx-dice-5", 
-        hint: "Try your luck with the random project button a few times." 
+    gambler: {
+        title: "The Gambler",
+        desc: "You're feeling lucky today, aren't you?",
+        icon: "bx-dice-5",
+        hint: "Try your luck with the random project button a few times."
     },
-    nightowl: { 
-        title: "Luke Skywalker", 
-        desc: "Can't decide between the light and the dark side?", 
-        icon: "bx-moon", 
-        hint: "Switch between the light and dark themes repeatedly." 
+    nightowl: {
+        title: "Luke Skywalker",
+        desc: "Can't decide between the light and the dark side?",
+        icon: "bx-moon",
+        hint: "Switch between the light and dark themes repeatedly."
     },
-    whoami: { 
-        title: "Who is this?", 
-        desc: "Yeah, that’s my selfie. Trust me, bro!", 
-        icon: "bx-user-circle", 
-        hint: "Click on the profile avatar multiple times." 
+    whoami: {
+        title: "Who is this?",
+        desc: "Yeah, that’s my selfie. Trust me, bro!",
+        icon: "bx-user-circle",
+        hint: "Click on the profile avatar multiple times."
     },
-    collector: { 
-        title: "The Collector", 
-        desc: "I wonder what kind of projects these are?)", 
-        icon: "bx-pin", 
-        hint: "Pin the maximum allowed number of projects to the top." 
+    collector: {
+        title: "The Collector",
+        desc: "I wonder what kind of projects these are?)",
+        icon: "bx-pin",
+        hint: "Pin the maximum allowed number of projects to the top."
     },
-    survivor: { 
-        title: "Student", 
-        desc: "Are you still breathing?", 
-        icon: "bx bxs-graduation", 
-        hint: "Search for the university where you study." 
+    survivor: {
+        title: "Student",
+        desc: "Are you still breathing?",
+        icon: "bx bxs-graduation",
+        hint: "Search for the university where you study."
     },
-    qa_tester: { 
-        title: "Bug Hunter", 
-        desc: "It's not a bug, it's a feature.", 
-        icon: "bx-bug", 
-        hint: "Try searching for the abbreviation of Quality Assurance." 
+    qa_tester: {
+        title: "Bug Hunter",
+        desc: "It's not a bug, it's a feature.",
+        icon: "bx-bug",
+        hint: "Try searching for the abbreviation of Quality Assurance."
     },
-    hacker: { 
-        title: "Hacker Man", 
-        desc: "Access granted. Welcome to the underground.", 
-        icon: "bx-terminal", 
+    hacker: {
+        title: "Hacker Man",
+        desc: "Access granted. Welcome to the underground.",
+        icon: "bx-terminal",
         isHidden: true
     },
-    tech_explorer: { 
-        title: "Tech Stack Explorer", 
-        desc: "These are the programming languages and technologies I use in my projects.", 
-        icon: "bx-code-block", 
-        hint: "Filter projects using 5 different technology tags." 
+    tech_explorer: {
+        title: "Tech Stack Explorer",
+        desc: "These are the programming languages and technologies I use in my projects.",
+        icon: "bx-code-block",
+        hint: "Filter projects using 5 different technology tags."
     },
-    stalker: { 
-        title: "Stalker Mode", 
-        desc: "Are you checking out my social media? I'm flattered.", 
-        icon: "bx-glasses", 
-        hint: "Find and click the link to my social networks." 
+    stalker: {
+        title: "Stalker Mode",
+        desc: "Are you checking out my social media? I'm flattered.",
+        icon: "bx-glasses",
+        hint: "Find and click the link to my social networks."
     },
-    aishiteru: { 
-        title: "Aishiteru", 
-        desc: "Starting life in another world from zero.", 
+    aishiteru: {
+        title: "Aishiteru",
+        desc: "Starting life in another world from zero.",
         icon: "bx-heart", // написать имя персонажа из Re:Zero в поиске
-        isHidden: true 
+        isHidden: true
     },
-    fact_seeker: { 
-        title: "Fact Seeker", 
-        desc: "How did you find that?", 
-        icon: "bx bx-search-alt", 
+    fact_seeker: {
+        title: "Fact Seeker",
+        desc: "How did you find that?",
+        icon: "bx bx-search-alt",
         isHidden: true // нажать в левый верхний угол страницы
     },
-    project_buff: { 
-        title: "Interested", 
-        desc: "Are you really interested in my projects?", 
-        icon: "bx-folder-open", 
-        hint: "View 10 different projects." 
+    project_buff: {
+        title: "Interested",
+        desc: "Are you really interested in my projects?",
+        icon: "bx-folder-open",
+        hint: "View 10 different projects."
     },
     curious_explorer: {
         title: "Curious Explorer",
@@ -92,9 +92,9 @@ const ACHIEVEMENTS = {
         requiredStreak: 100
     },
     platinum_trophy: {
-        title: "Platinum Trophy",
-        desc: "You have opened every single project. A true completionist!",
-        icon: "bxs-trophy",
+        title: "Archive Master",
+        desc: "You have opened every single project in the archive!",
+        icon: "bxs-award",
         isHidden: true // просмотр всех проектов
     },
     recursion: {
@@ -131,11 +131,11 @@ const ACHIEVEMENTS = {
         isHidden: true,
         requiredStreak: 69
     },
-    terminal_found: { 
-        title: "I'm in", 
-        desc: "You found the hidden system terminal.", 
-        icon: "bx-terminal", 
-        isHidden: true // найти консоль на кнопку "~""
+    terminal_found: {
+        title: "I'm in",
+        desc: "You found the hidden system terminal.",
+        icon: "bx-terminal",
+        isHidden: true // найти консоль на кнопку "~"
     },
     retro_web: {
         title: "Back to 1999",
@@ -208,24 +208,24 @@ function playAchievementSound() {
             if (!AudioContext) return;
             audioCtx = new AudioContext();
         }
-        
+
         if (audioCtx.state === 'suspended') {
             audioCtx.resume();
         }
 
         const osc = audioCtx.createOscillator();
         const gainNode = audioCtx.createGain();
-        
+
         osc.type = 'sine';
         osc.frequency.setValueAtTime(880, audioCtx.currentTime);
         osc.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.1);
-        
+
         gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
         gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
-        
+
         osc.connect(gainNode);
         gainNode.connect(audioCtx.destination);
-        
+
         osc.start();
         osc.stop(audioCtx.currentTime + 0.5);
     } catch (e) {
@@ -234,7 +234,8 @@ function playAchievementSound() {
 }
 
 function updateProgressUI() {
-    const unlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
+    const rawUnlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
+    const unlocked = rawUnlocked.filter(id => id in ACHIEVEMENTS);
     const progressEl = document.getElementById('achievement-progress');
     if (progressEl) {
         progressEl.innerHTML = `<i class='bx bxs-trophy'></i> ${unlocked.length}/${TOTAL_ACHIEVEMENTS}`;
@@ -246,15 +247,17 @@ function updateProgressUI() {
 }
 
 function unlockAchievement(id) {
+    if (!ACHIEVEMENTS[id]) return;
+
     let unlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
     if (unlocked.includes(id)) return;
-    
+
     unlocked.push(id);
     localStorage.setItem('unlocked_achievements', JSON.stringify(unlocked));
-    
+
     playAchievementSound();
     updateProgressUI();
-    
+
     const ach = ACHIEVEMENTS[id];
     const el = document.createElement('div');
     el.className = 'achievement-toast';
@@ -266,7 +269,7 @@ function unlockAchievement(id) {
             <span class="achievement-desc">${ach.desc}</span>
         </div>
     `;
-    
+
     achContainer.appendChild(el);
     setTimeout(() => el.classList.add('show'), 50);
     setTimeout(() => {
@@ -281,10 +284,10 @@ function initStreakCounter() {
     const todayTime = today.getTime();
 
     let streakData = JSON.parse(localStorage.getItem('daily_streak')) || { count: 0, best: 0, lastVisit: 0 };
-    
-    const msInDay = 86400000; 
-    const diffDays = Math.round((todayTime - streakData.lastVisit) / msInDay); 
-    
+
+    const msInDay = 86400000;
+    const diffDays = Math.round((todayTime - streakData.lastVisit) / msInDay);
+
     if (streakData.lastVisit === 0 || diffDays > 3) {
         streakData.count = 1;
         streakData.lastVisit = todayTime;
@@ -292,13 +295,13 @@ function initStreakCounter() {
         streakData.count += 1;
         streakData.lastVisit = todayTime;
     }
-    
+
     if (streakData.count > streakData.best) {
         streakData.best = streakData.count;
     }
 
     localStorage.setItem('daily_streak', JSON.stringify(streakData));
-    
+
     Object.keys(ACHIEVEMENTS).forEach(id => {
         const ach = ACHIEVEMENTS[id];
         if (ach.requiredStreak && streakData.count >= ach.requiredStreak) {
@@ -306,7 +309,7 @@ function initStreakCounter() {
         }
     });
 
-    const footer = document.querySelector('footer');
+    const footer = document.querySelector('.footer-links') || document.querySelector('footer');
     if (footer) {
         const separator = document.createElement('span');
         separator.textContent = '•';
@@ -341,6 +344,11 @@ function initStreakCounter() {
 document.addEventListener('DOMContentLoaded', () => {
     updateProgressUI();
     initStreakCounter();
+
+    const pinned = JSON.parse(localStorage.getItem('pinned_projects')) || [];
+    if (pinned.length >= 4) {
+        unlockAchievement('collector');
+    }
 });
 
 let randomClicks = 0;
@@ -372,8 +380,8 @@ document.addEventListener('keydown', (e) => {
 const sInput = document.getElementById('search-input');
 if (sInput) {
     sInput.addEventListener('input', (e) => {
-        const val = e.target.value.toLowerCase().trim(); 
-        
+        const val = e.target.value.toLowerCase().trim();
+
         if (val === 'qa') unlockAchievement('qa_tester');
         if (val === 'vntu') unlockAchievement('survivor');
         if (val === 'hentaif') unlockAchievement('hacker');
@@ -383,9 +391,9 @@ if (sInput) {
         if (val === '69') unlockAchievement('ach_69');
 
         const rezeroPool = [
-            'emilia', 'эмилия', 'rem', 'рем', 'ram', 'рам', 'subaru', 'субару', 'shaula', 'шаула', 'beatrice', 'беатрис',  'otto', 'отто', 'vincent', 'винсент', 'al', 'ал', 'roswaal', 'echidna', 'puck', 'розвааль', 'эхидна', 'пак', 'crusch', 'круш', 'priscilla', 'присцилла', 'lilia', 'лилия', 'anastasia', 'анастасия', 'felt', 'фелт', 'regulus', 'регулус', 'minerva', 'минерва', 'garfiel', 'гарфиэль'
+            'emilia', 'эмилия', 'rem', 'рем', 'ram', 'рам', 'subaru', 'субару', 'shaula', 'шаула', 'beatrice', 'беатрис', 'otto', 'отто', 'vincent', 'винсент', 'al', 'ал', 'roswaal', 'echidna', 'puck', 'розвааль', 'эхидна', 'пак', 'crusch', 'круш', 'priscilla', 'присцилла', 'lilia', 'лилия', 'anastasia', 'анастасия', 'felt', 'фелт', 'regulus', 'регулус', 'minerva', 'минерва', 'garfiel', 'гарфиэль'
         ];
-        
+
         if (rezeroPool.includes(val)) {
             unlockAchievement('aishiteru');
         }
@@ -403,11 +411,12 @@ if (avatar) {
 }
 
 document.addEventListener('click', (e) => {
+    if (e.target.closest('.pin-btn') || e.target.closest('.tech-icon')) return;
+
     const card = e.target.closest('.project-card');
-    
     if (card) {
         const projectId = card.getAttribute('data-id') || card.getAttribute('href');
-        
+
         if (projectId) {
             if (projectId.includes('my-projects')) {
                 unlockAchievement('recursion');
@@ -428,7 +437,23 @@ document.addEventListener('click', (e) => {
             }
         }
     }
+
+    const link = e.target.closest('footer a, .project-card');
+    if (link) {
+        const href = (link.getAttribute('href') || '').toLowerCase();
+        const dataId = (link.getAttribute('data-id') || '').toLowerCase();
+        if (
+            href.includes('social-media-links') ||
+            href.includes('social-links') ||
+            dataId.includes('social-media-links') ||
+            dataId.includes('social-links')
+        ) {
+            unlockAchievement('stalker');
+        }
+    }
 }, true);
+
+let currentAchFilter = 'all';
 
 let modalOverlay = document.querySelector('.achievements-modal-overlay');
 if (!modalOverlay) {
@@ -440,25 +465,88 @@ if (!modalOverlay) {
                 <h2>🏆 Showcase of Achievements</h2>
                 <button class="ach-close-btn"><i class='bx bx-x'></i></button>
             </div>
+
+            <div class="ach-progress-section">
+                <div class="ach-progress-meta">
+                    <span id="ach-progress-label">Unlocked: 0 / ${TOTAL_ACHIEVEMENTS}</span>
+                    <span id="ach-progress-percent">0%</span>
+                </div>
+                <div class="ach-progress-track">
+                    <div class="ach-progress-fill" id="ach-progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="ach-filters" id="ach-filters">
+                <button class="ach-filter-btn active" data-filter="all">
+                    All <span class="ach-filter-count" id="ach-count-all">0</span>
+                </button>
+                <button class="ach-filter-btn" data-filter="unlocked">
+                    Unlocked <span class="ach-filter-count" id="ach-count-unlocked">0</span>
+                </button>
+                <button class="ach-filter-btn" data-filter="locked">
+                    Locked <span class="ach-filter-count" id="ach-count-locked">0</span>
+                </button>
+            </div>
+
             <div class="ach-grid" id="ach-grid"></div>
-            <div id="ach-hidden-count" style="text-align: center; margin-top: 20px; color: var(--text-muted); font-size: 0.95rem; font-weight: 600;"></div>
         </div>
     `;
     document.body.appendChild(modalOverlay);
 }
 
 const achGrid = document.getElementById('ach-grid');
-const hiddenCountEl = document.getElementById('ach-hidden-count');
 const closeBtn = modalOverlay.querySelector('.ach-close-btn');
 
 closeBtn.addEventListener('click', () => modalOverlay.classList.remove('active'));
 modalOverlay.addEventListener('click', (e) => {
     if (e.target === modalOverlay) modalOverlay.classList.remove('active');
 });
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
+        modalOverlay.classList.remove('active');
+    }
+});
+
+modalOverlay.querySelectorAll('.ach-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        currentAchFilter = btn.getAttribute('data-filter');
+        modalOverlay.querySelectorAll('.ach-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderShowcase();
+    });
+});
 
 function renderShowcase() {
-    const unlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
-    if (achGrid) achGrid.innerHTML = '';
+    const rawUnlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
+    const unlocked = rawUnlocked.filter(id => id in ACHIEVEMENTS);
+
+    const unlockedCount = unlocked.length;
+    const lockedCount = TOTAL_ACHIEVEMENTS - unlockedCount;
+    const percent = TOTAL_ACHIEVEMENTS > 0 ? Math.round((unlockedCount / TOTAL_ACHIEVEMENTS) * 100) : 0;
+
+    const progressLabel = document.getElementById('ach-progress-label');
+    const progressPercent = document.getElementById('ach-progress-percent');
+    const progressFill = document.getElementById('ach-progress-fill');
+
+    if (progressLabel) progressLabel.textContent = `Unlocked: ${unlockedCount} / ${TOTAL_ACHIEVEMENTS}`;
+    if (progressPercent) {
+        progressPercent.textContent = `${percent}%`;
+        progressPercent.classList.toggle('completed', percent === 100);
+    }
+    if (progressFill) {
+        progressFill.style.width = `${percent}%`;
+        progressFill.classList.toggle('completed', percent === 100);
+    }
+
+    const countAllEl = document.getElementById('ach-count-all');
+    const countUnlockedEl = document.getElementById('ach-count-unlocked');
+    const countLockedEl = document.getElementById('ach-count-locked');
+    if (countAllEl) countAllEl.textContent = TOTAL_ACHIEVEMENTS;
+    if (countUnlockedEl) countUnlockedEl.textContent = unlockedCount;
+    if (countLockedEl) countLockedEl.textContent = lockedCount;
+
+    if (!achGrid) return;
+    achGrid.innerHTML = '';
 
     let hiddenLockedCount = 0;
     let displayList = [];
@@ -466,6 +554,9 @@ function renderShowcase() {
     Object.keys(ACHIEVEMENTS).forEach(id => {
         const ach = ACHIEVEMENTS[id];
         const isUnlocked = unlocked.includes(id);
+
+        if (currentAchFilter === 'unlocked' && !isUnlocked) return;
+        if (currentAchFilter === 'locked' && isUnlocked) return;
 
         if (!isUnlocked && ach.isHidden) {
             hiddenLockedCount++;
@@ -479,22 +570,23 @@ function renderShowcase() {
     displayList.forEach(item => {
         const card = document.createElement('div');
         card.className = `ach-card ${item.isUnlocked ? 'unlocked' : 'locked'}`;
-        
-        let icon = `bx ${item.icon}`;
-        let title = item.title;
-        let desc = item.isUnlocked ? item.desc : `<span style="color: var(--text-main); font-weight: 600;">Hint:</span> ${item.hint}`;
+
+        const icon = `bx ${item.icon}`;
+        const desc = item.isUnlocked
+            ? item.desc
+            : `<span style="color: var(--text-main); font-weight: 600;">Hint:</span> ${item.hint}`;
 
         card.innerHTML = `
             <div class="achievement-icon"><i class='${icon}'></i></div>
             <div class="ach-card-info">
-                <div class="ach-card-title">${title}</div>
+                <div class="ach-card-title">${item.title}</div>
                 <div class="ach-card-desc">${desc}</div>
             </div>
         `;
-        if (achGrid) achGrid.appendChild(card);
+        achGrid.appendChild(card);
     });
 
-    if (hiddenLockedCount > 0) {
+    if (hiddenLockedCount > 0 && currentAchFilter !== 'unlocked') {
         const hiddenCard = document.createElement('div');
         hiddenCard.className = 'ach-card locked';
         hiddenCard.innerHTML = `
@@ -504,23 +596,33 @@ function renderShowcase() {
                 <div class="ach-card-desc">Information about each achievement will be available once it is unlocked.</div>
             </div>
         `;
-        if (achGrid) achGrid.appendChild(hiddenCard);
+        achGrid.appendChild(hiddenCard);
     }
 
-    if (hiddenCountEl) {
-        hiddenCountEl.style.display = 'none';
+    if (displayList.length === 0 && hiddenLockedCount === 0) {
+        const emptyMsg = currentAchFilter === 'unlocked'
+            ? 'No achievements unlocked yet. Keep exploring!'
+            : 'All achievements unlocked!';
+        const emptyIcon = currentAchFilter === 'unlocked' ? 'bx-compass' : 'bxs-trophy';
+
+        achGrid.innerHTML = `
+            <div class="ach-empty-state">
+                <i class='bx ${emptyIcon}'></i>
+                <p>${emptyMsg}</p>
+            </div>
+        `;
     }
 }
 
 const progressBadge = document.getElementById('achievement-progress');
 if (progressBadge) {
     progressBadge.style.cursor = 'pointer';
-    
+
     const newBadge = progressBadge.cloneNode(true);
     progressBadge.parentNode.replaceChild(newBadge, progressBadge);
-    
+
     newBadge.addEventListener('click', () => {
-        renderShowcase(); 
+        renderShowcase();
         modalOverlay.classList.add('active');
     });
 }
@@ -539,13 +641,6 @@ document.addEventListener('click', (e) => {
         }
     }
 }, true);
-
-document.addEventListener('click', (e) => {
-    const link = e.target.closest('footer a');
-    if (link && link.href.includes('social-links')) {
-        unlockAchievement('stalker');
-    }
-});
 
 const consoleStyle = "color: #c77dff; font-size: 14px; font-weight: bold; font-family: monospace;";
 const asciiArt = `
@@ -622,32 +717,12 @@ const asciiArt = `
 
 console.log("%c" + asciiArt, consoleStyle);
 
-document.addEventListener('click', (e) => {
-    const card = e.target.closest('.project-card');
-    
-    if (card) {
-        const projectId = card.getAttribute('data-id');
-        if (projectId) {
-            let opened = JSON.parse(localStorage.getItem('opened_projects')) || [];
-            
-            if (!opened.includes(projectId)) {
-                opened.push(projectId);
-                localStorage.setItem('opened_projects', JSON.stringify(opened));
-            }
-            
-            if (opened.length >= 10) {
-                unlockAchievement('project_buff');
-            }
-        }
-    }
-}, true);
-
 console.log("%cDo you want to unlock all achievements? Type Y or N and press Enter.", "color: #00cec9; font-size: 16px; font-weight: bold; background: #2d3436; padding: 10px; border-radius: 5px;");
 
 function unlockAllAchievements() {
     const achKeys = Object.keys(ACHIEVEMENTS);
     let delay = 0;
-    
+
     achKeys.forEach((id) => {
         let unlocked = JSON.parse(localStorage.getItem('unlocked_achievements')) || [];
         if (!unlocked.includes(id)) {
@@ -657,7 +732,7 @@ function unlockAllAchievements() {
             delay += 400;
         }
     });
-    
+
     return "Achievement sequence initiated... Enjoy!";
 }
 
@@ -666,6 +741,6 @@ Object.defineProperty(window, 'y', { get: unlockAllAchievements });
 Object.defineProperty(window, 'N', { get: () => "Alright, maybe next time! Keep exploring." });
 Object.defineProperty(window, 'n', { get: () => "Alright, maybe next time! Keep exploring." });
 
-// для сброза ачивок
+// для сброса ачивок
 // localStorage.removeItem('unlocked_achievements');
 // location.reload();

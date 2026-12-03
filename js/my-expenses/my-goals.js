@@ -1,8 +1,13 @@
+const FINANCIAL_CUSHION = {
+    id: 'cushion',
+    name: 'Финансовая подушка',
+    target: 100000
+};
+
 const MY_GOALS = [
-    { id: 'cushion', name: 'Финансовая подушка', target: 100000, isCushion: true, isArchived: false },
-    { id: 'pc', name: 'Новый ПК', target: 70000, isArchived: false },
+    { id: 'pc', name: 'Новый ПК + гарнитура', target: 100000, isArchived: false },
     { id: 'japan', name: 'Поездка в Японию', target: 300000, isArchived: false },
-    
+
     // архив целей
     { id: 'SAMSUNG_Galaxy_A57_5G', name: 'Новый телефон (SAMSUNG Galaxy A57 5G)', target: 25800, isArchived: true },
 ];
@@ -10,27 +15,30 @@ const MY_GOALS = [
 function renderFinancialGoals(totalUAH, absoluteTotal, dollarsInUAH) {
     const container = document.getElementById('goals-container');
     const archiveContainer = document.getElementById('archived-container');
-    
+
     container.innerHTML = '';
-    if(archiveContainer) archiveContainer.innerHTML = '';
-    
-    const cushionGoal = MY_GOALS.find(g => g.isCushion);
-    const activeGoals = MY_GOALS.filter(g => !g.isCushion && !g.isArchived);
+    if (archiveContainer) archiveContainer.innerHTML = '';
+
+    const activeGoals = MY_GOALS.filter(g => !g.isArchived);
     const archivedGoals = MY_GOALS.filter(g => g.isArchived);
 
-    let cushionTarget = cushionGoal ? cushionGoal.target : 0;
-    let cushionAllocated = Math.min(absoluteTotal, cushionTarget);
-    let uahNeededForCushion = Math.max(0, cushionTarget - dollarsInUAH);
-    let freeUAH = Math.max(0, totalUAH - uahNeededForCushion);
+    const cushionTarget = FINANCIAL_CUSHION.target;
+    const cushionAllocated = Math.min(absoluteTotal, cushionTarget);
+    const isCushionCompleted = cushionTarget > 0 && absoluteTotal >= cushionTarget;
 
-    if (cushionGoal) {
-        let pct = Math.min((cushionAllocated / cushionTarget) * 100, 100);
-        container.innerHTML += createGoalHTML(cushionGoal, cushionAllocated, pct, false);
+    const uahNeededForCushion = Math.max(0, cushionTarget - dollarsInUAH);
+    const freeUAH = Math.max(0, totalUAH - uahNeededForCushion);
+
+    if (isCushionCompleted) {
+        archivedGoals.unshift(FINANCIAL_CUSHION);
+    } else {
+        const pct = cushionTarget > 0 ? Math.min((cushionAllocated / cushionTarget) * 100, 100) : 0;
+        container.innerHTML += createGoalHTML(FINANCIAL_CUSHION, cushionAllocated, pct, false);
     }
 
     activeGoals.forEach(goal => {
-        let allocated = Math.min(freeUAH, goal.target);
-        let pct = Math.min((allocated / goal.target) * 100, 100);
+        const allocated = Math.min(freeUAH, goal.target);
+        const pct = Math.min((allocated / goal.target) * 100, 100);
         container.innerHTML += createGoalHTML(goal, allocated, pct, false);
     });
 
@@ -42,11 +50,11 @@ function renderFinancialGoals(totalUAH, absoluteTotal, dollarsInUAH) {
             </div>
             <div class="archive-content" id="archive-content-div">
         `;
-        
+
         archivedGoals.forEach(goal => {
             archiveHTML += createGoalHTML(goal, goal.target, 100, true);
         });
-        
+
         archiveHTML += `</div>`;
         archiveContainer.innerHTML = archiveHTML;
 
@@ -56,8 +64,8 @@ function renderFinancialGoals(totalUAH, absoluteTotal, dollarsInUAH) {
         });
     }
 
-    let totalActiveTarget = cushionTarget + activeGoals.reduce((sum, g) => sum + g.target, 0);
-    let overallPct = totalActiveTarget > 0 ? Math.min((absoluteTotal / totalActiveTarget) * 100, 100) : 0;
+    const totalActiveTarget = cushionTarget + activeGoals.reduce((sum, g) => sum + g.target, 0);
+    const overallPct = totalActiveTarget > 0 ? Math.min((absoluteTotal / totalActiveTarget) * 100, 100) : 0;
 
     document.getElementById('overall-goal-text').innerText = `${overallPct.toFixed(1)}%`;
     document.getElementById('overall-goal-fill').style.width = `${overallPct}%`;

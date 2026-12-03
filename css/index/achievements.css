@@ -155,17 +155,121 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 25px;
+    margin-bottom: 18px;
     padding-bottom: 15px;
     border-bottom: 1px solid var(--border-color);
 }
 
 .ach-modal-header h2 { font-size: 1.5rem; color: var(--text-main); margin: 0; }
-.ach-close-btn { 
-    background: none; border: none; font-size: 1.8rem; color: var(--text-muted); 
-    cursor: pointer; transition: color 0.2s; 
+.ach-close-btn {
+    background: none; border: none; font-size: 1.8rem; color: var(--text-muted);
+    cursor: pointer; transition: color 0.2s;
 }
 .ach-close-btn:hover { color: var(--accent); }
+
+.ach-progress-section {
+    margin-bottom: 18px;
+}
+
+.ach-progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+#ach-progress-percent {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+#ach-progress-percent.completed {
+    color: #f1c40f;
+}
+
+.ach-progress-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(0, 0, 0, 0.08);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+[data-theme="dark"] .ach-progress-track {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.ach-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.ach-progress-fill.completed {
+    background: linear-gradient(90deg, #f39c12, #f1c40f);
+    box-shadow: 0 0 10px rgba(241, 196, 15, 0.4);
+}
+
+.ach-filters {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.ach-filter-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: rgba(0, 0, 0, 0.03);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+[data-theme="dark"] .ach-filter-btn {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.ach-filter-btn:hover {
+    border-color: var(--accent);
+    color: var(--text-main);
+}
+
+.ach-filter-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+}
+
+.ach-filter-count {
+    font-size: 0.72rem;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.08);
+    font-weight: 700;
+}
+
+[data-theme="dark"] .ach-filter-count {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.ach-filter-btn.active .ach-filter-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
 
 .ach-grid {
     display: flex;
@@ -211,3 +315,42 @@
 .ach-card-info { flex-grow: 1; }
 .ach-card-title { font-weight: bold; color: var(--text-main); font-size: 1.1rem; }
 .ach-card-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 4px; }
+
+.ach-empty-state {
+    text-align: center;
+    padding: 36px 16px;
+    color: var(--text-muted);
+}
+
+.ach-empty-state i {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+    opacity: 0.7;
+    display: block;
+}
+
+.ach-empty-state p {
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+
+@media (max-width: 520px) {
+    .achievements-modal {
+        padding: 20px 16px;
+        max-height: 85vh;
+    }
+
+    .ach-modal-header h2 {
+        font-size: 1.2rem;
+    }
+
+    .ach-filters {
+        gap: 6px;
+    }
+
+    .ach-filter-btn {
+        padding: 7px 6px;
+        font-size: 0.78rem;
+        gap: 4px;
+    }
+}

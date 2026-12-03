@@ -422,7 +422,7 @@
         const badge = document.createElement('div');
         badge.className = 'bday-badge';
         badge.title = 'Click for confetti!';
-        badge.innerHTML = `<i class='bx bxs-cake'></i><span>Happy Birthday, kiwwij!</span><span class="bday-lvl">LVL ${level}</span>`;
+        badge.innerHTML = `<i class='bx bxs-cake'></i><span>Happy Birthday, to me!</span><span class="bday-lvl">${level} y.o</span>`;
         badge.addEventListener('click', launchConfetti);
         profile.appendChild(badge);
     }

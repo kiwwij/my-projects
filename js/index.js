@@ -304,6 +304,9 @@ function getRandomColor() {
     return ['#0984e3', '#00b894', '#6c5ce7', '#e17055', '#d63031', '#2d3436'][Math.floor(Math.random() * 6)];
 }
 
+let defaultAvatarSrc = '';
+let avatarResetTimeout = null;
+
 async function updateSteamAvatar() {
     const avatarElement = document.querySelector('.avatar');
     if (!avatarElement) return;
@@ -317,7 +320,8 @@ async function updateSteamAvatar() {
             const match = scriptContent.match(/["']avatar["']\s*:\s*["']([^"']+)["']/);
             if (match && match[1]) {
                 const newAvatarUrl = match[1];
-                if (avatarElement.src !== newAvatarUrl) {
+                defaultAvatarSrc = newAvatarUrl;
+                if (!avatarElement.classList.contains('strange-frame') && avatarElement.src !== newAvatarUrl) {
                     avatarElement.src = newAvatarUrl;
                 }
             }
@@ -328,16 +332,25 @@ async function updateSteamAvatar() {
 function initTheme() {
     const toggle = document.getElementById('color_mode');
     if (!toggle) return;
+
     const saved = localStorage.getItem('theme');
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (saved === 'dark' || (!saved && systemDark)) {
+    const isDark = saved === 'dark' || (!saved && systemDark);
+
+    if (isDark) {
         document.documentElement.setAttribute('data-theme', 'dark');
-        toggle.checked = true;
+    } else {
+        document.documentElement.removeAttribute('data-theme');
     }
-    toggle.checked = saved === 'dark';
+    toggle.checked = isDark;
+
     toggle.addEventListener('change', (e) => {
         const theme = e.target.checked ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', e.target.checked ? 'dark' : null);
+        if (e.target.checked) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+        }
         localStorage.setItem('theme', theme);
     });
 }
@@ -489,7 +502,13 @@ function openRandomProject() {
 }
 
 document.getElementById('random-btn').addEventListener('click', openRandomProject);
-document.getElementById('current-year').textContent = new Date().getFullYear();
+const copyrightEl = document.getElementById('copyright-text');
+if (copyrightEl) {
+    const startYear = 2026;
+    const currentYear = new Date().getFullYear();
+    const yearRange = currentYear > startYear ? `${startYear}–${currentYear}` : `${startYear}`;
+    copyrightEl.textContent = `© ${yearRange} kiwwij`;
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     loadProjects();
@@ -532,11 +551,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const avatarImg = document.querySelector('.avatar');
     if (avatarImg) {
+        defaultAvatarSrc = avatarImg.src;
         avatarImg.addEventListener('click', () => {
+            if (!avatarImg.classList.contains('strange-frame')) {
+                defaultAvatarSrc = avatarImg.src;
+            }
+
+            avatarImg.classList.remove('strange-clicked');
+            void avatarImg.offsetWidth;
             avatarImg.classList.add('strange-clicked');
             setTimeout(() => avatarImg.classList.remove('strange-clicked'), 500);
+
             avatarImg.src = 'https://kiwwij.github.io/kiwwij-anime-tier-list/img/about%20me/secret_avatar.png';
             avatarImg.classList.add('strange-frame');
+
+            clearTimeout(avatarResetTimeout);
+            avatarResetTimeout = setTimeout(() => {
+                avatarImg.src = defaultAvatarSrc;
+                avatarImg.classList.remove('strange-frame');
+            }, 5000);
         });
     }
 });
@@ -719,11 +752,17 @@ function togglePin(event, fileId) {
         showToast('<i class="bx bx-pin"></i> Project unpinned');
     } else {
         if (pinned.length >= 4) {
+            if (typeof unlockAchievement === 'function') {
+                unlockAchievement('collector');
+            }
             showToast('<i class="bx bx-error-circle"></i> You can only pin up to 4 projects!', 3000);
             return;
         }
         pinned.push(fileId);
         showToast('<i class="bx bxs-pin"></i> Project pinned to top!');
+        if (pinned.length >= 4 && typeof unlockAchievement === 'function') {
+            unlockAchievement('collector');
+        }
     }
     localStorage.setItem('pinned_projects', JSON.stringify(pinned));
     updatePinnedOrder();
