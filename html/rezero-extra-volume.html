@@ -3,62 +3,66 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="author" content="kiwwij">
     <title>Re:Zero EX — Пересказ</title>
     <link rel="icon" href="https://rule34xyz.b-cdn.net/posts/4592/4592428/4592428.pic.jpg">
     <!-- https://rule34xyz.b-cdn.net/posts/4592/4592582/4592582.pic.jpg -->
     <!-- https://rule34.xyz/posts/4699/4699413/4699413.pic.jpg -->
-    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=Philosopher:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../css/rezero-extra-volume.css">
 </head>
 <body>
-    <header class="top-nav fade-in" style="justify-content: flex-end;">
+    <header class="top-nav fade-in">
         <div class="top-nav-controls">
-            <button id="downloadAllBtn" class="nav-btn action-btn">
-                <i class='bx bx-download'></i> <span class="hide-mobile">Скачать все</span>
+            <button id="downloadAllBtn" class="nav-btn action-btn" data-tooltip="Скачать все тома в .txt">
+                <i class="bx bx-download"></i>
+                <span class="hide-mobile">Скачать все</span>
             </button>
-            <button id="themeToggle" class="theme-toggle">
-                <i class='bx bx-sun'></i>
+            <button id="themeToggle" class="theme-toggle" data-tooltip="Переключить тему" aria-label="Переключить тему">
+                <i class="bx bx-sun"></i>
             </button>
         </div>
     </header>
 
     <main class="main-content">
         <article class="reader-container">
-            
             <div id="initialState" class="initial-state fade-in">
                 <h2 class="intro-title">Побочные истории EX</h2>
                 <p class="intro-desc">Выберите том для прочтения пересказа</p>
-                <div id="volumesGridState" class="volumes-grid">
-                </div>
+                <div id="volumesGridState" class="volumes-grid"></div>
             </div>
 
             <div id="volumeContentState" style="display: none;">
-                <button id="backToGridBtn" class="nav-btn prev-chapter-btn mb-20 fade-in">
-                    <i class='bx bx-left-arrow-alt'></i> Назад к выбору
+                <button id="backToGridBtn" class="nav-btn prev-chapter-btn mb-20 fade-in" data-tooltip="Вернуться к списку томов">
+                    <i class="bx bx-left-arrow-alt"></i>
+                    <span>Назад к выбору</span>
                 </button>
-                
+
                 <header class="volume-header fade-in">
                     <div class="volume-poster-container">
                         <div class="skeleton poster-skeleton"></div>
                         <img src="" alt="Обложка" class="volume-poster" id="exVolumePoster" style="opacity: 0;">
                     </div>
-                    
+
                     <div class="volume-info">
                         <h1 id="exTitleRu"></h1>
                         <h2 id="exTitleEn"></h2>
-                        
+
                         <div class="volume-links">
-                            <a id="exRanobeLink" href="#" target="_blank" class="nav-btn action-btn solid">
-                                <i class='bx bx-book-open'></i> Читать
+                            <a id="exRanobeLink" href="#" target="_blank" rel="noopener noreferrer" class="nav-btn action-btn solid" data-tooltip="Открыть источник">
+                                <i class="bx bx-book-open"></i>
+                                <span>Читать</span>
                             </a>
-                            <a href="https://drive.google.com/drive/folders/16AuQsRBF16hHv-Kco7VNheXWX56jyIpl" target="_blank" class="nav-btn action-btn">
-                                <i class='bx bx-folder'></i> Гайд
+                            <a href="https://drive.google.com/drive/folders/16AuQsRBF16hHv-Kco7VNheXWX56jyIpl" target="_blank" rel="noopener noreferrer" class="nav-btn action-btn" data-tooltip="Открыть гайд на Google Диске">
+                                <i class="bx bx-folder"></i>
+                                <span>Гайд</span>
                             </a>
-                            <button id="downloadSingleBtn" class="nav-btn action-btn highlight">
-                                <i class='bx bx-download'></i> Скачать
+                            <button id="downloadSingleBtn" class="nav-btn action-btn highlight" data-tooltip="Скачать этот том в .txt">
+                                <i class="bx bx-download"></i>
+                                <span>Скачать</span>
                             </button>
                         </div>
                     </div>
@@ -68,6 +72,13 @@
             </div>
         </article>
     </main>
+
+    <div id="imageModal" class="image-modal" aria-hidden="true">
+        <button id="closeModalBtn" class="modal-close-btn" data-tooltip="Закрыть (Esc)" aria-label="Закрыть">
+            <i class="bx bx-x"></i>
+        </button>
+        <img id="modalImage" class="modal-image" src="" alt="Иллюстрация в полном размере">
+    </div>
 
     <script src="../js/rezero-extra-volume.js"></script>
 </body>

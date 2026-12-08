@@ -7,12 +7,13 @@
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/10691/10691802.png">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <link rel="stylesheet" href="../css/timetable.css">
+    <link rel="stylesheet" href="../css/timetable/weather-fx.css">
 </head>
 <body>
 
 <div class="container">
 
-    <div class="settings-bar">
+    <div class="settings-bar weather-fx-host">
         <select id="group-select" class="settings-select">
             <option value="5pi-24b">5ПІ-24б</option>
         </select>
@@ -20,6 +21,7 @@
             <option value="1">1 підгрупа</option>
             <option value="2">2 підгрупа</option>
         </select>
+        <div class="weather-fx-slot" data-weather-fx-toggle></div>
         <a href="timetable/results.html" class="stats-icon-btn" title="Результати сесій">
             <i class='bx bx-award'></i>
         </a>
@@ -66,14 +68,17 @@
     <div id="reset-view-btn" class="reset-view" onclick="resetToToday()" style="display: none;">
         Повернутися до сьогодні
     </div>
+</div>
 
-    <div style="text-align: center; opacity: 0.5; font-size: 12px; margin-top: 25px; padding-bottom: 10px;">
-        &copy; <span id="current-year"></span> kiwwij
-    </div>
-</div> 
+<footer class="site-footer">
+    <span class="footer-copy">&copy; <span id="copyright-years">2026</span> <span class="footer-author">kiwwij</span></span>
+</footer>
+
 <script src="../js/timetable/sem4.js"></script>
 <script src="../js/timetable/sem5.js"></script>
 <script src="../js/timetable/sem6.js"></script>
 <script src="../js/timetable.js"></script>
+<script src="../js/timetable/weather-fx.js"></script>
+<script src="../js/timetable/footer.js"></script>
 </body>
 </html>

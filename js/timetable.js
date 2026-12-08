@@ -93,37 +93,40 @@ const dateOverrides = {
             { num: 2, start: "09:15", end: "10:00", subj: "Організація програмних систем (Кол.)", type: "KOL", room: "2428", teacher: "Бабюк Н.П." }
         ]
     },
+    "2026-12-08": {
+        remove: [1, 2, 3, 4],
+    },
 
     // сессія 5 семестр
     "2027-01-04": { 
-        add: [{ num: 1, start: "08:15", end: "09:15", subj: "Якість програмного забезпечення", type: "CONS", room: "--", teacher: "Романюк О.В." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Якість програмного забезпечення", type: "CONS", room: "2431", teacher: "Романюк О.В." }] 
     },
     "2027-01-05": { 
-        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Якість програмного забезпечення", type: "EXAM", room: "--", teacher: "Романюк О.В." }] 
+        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Якість програмного забезпечення", type: "EXAM", room: "2431", teacher: "Романюк О.В." }] 
     },
     "2027-01-06": { 
-        add: [{ num: 1, start: "08:15", end: "09:15", subj: "Політологія", type: "ZALIK", room: "--", teacher: "Корнієнко В.О." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Політологія", type: "ZALIK", room: "3203", teacher: "Корнієнко В.О." }] 
     },
     "2027-01-07": { 
-        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Організація програмних систем", type: "ZALIK", room: "--", teacher: "Бабюк Н.П." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Організація програмних систем", type: "ZALIK", room: "2110", teacher: "Бабюк Н.П." }] 
     },
     "2027-01-09": { 
-        add: [{ num: 4, start: "11:00", end: "12:00", subj: "Екологія та основи біобезпеки і біоетики", type: "ZALIK", room: "--", teacher: "Сакалова Г.В." }] 
+        add: [{ num: 4, start: "11:00", end: "12:00", subj: "Екологія та основи біобезпеки і біоетики", type: "ZALIK", room: "1311", teacher: "Сакалова Г.В." }] 
     },
     "2027-01-11": { 
-        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Спеціальні розділи математики", type: "CONS", room: "--", teacher: "Бондаренко З.В." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Спеціальні розділи математики", type: "CONS", room: "2316", teacher: "Бондаренко З.В." }] 
     },
     "2027-01-12": { 
-        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Спеціальні розділи математики", type: "EXAM", room: "--", teacher: "Бондаренко З.В." }] 
+        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Спеціальні розділи математики", type: "EXAM", room: "2316", teacher: "Бондаренко З.В." }] 
     },
     "2027-01-13": { 
-        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Комп`ютерна графіка", type: "CONS", room: "--", teacher: "Романюк О.Н." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Комп`ютерна графіка (Зах. курс/роб)", type: "CONS", room: "2104", teacher: "Романюк О.Н." }] 
     },
     "2027-01-14": { 
-        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Комп`ютерна графіка", type: "EXAM", room: "--", teacher: "Романюк О.Н." }] 
+        add: [{ num: 3, start: "10:00", end: "11:20", subj: "Комп`ютерна графіка", type: "EXAM", room: "2104", teacher: "Романюк О.Н." }] 
     },
     "2027-01-15": { 
-        add: [{ num: 1, start: "08:15", end: "09:15", subj: "Управління експ. та функц. характ. ПЗ", type: "ZALIK", room: "--", teacher: "Гавенко О.В." }] 
+        add: [{ num: 2, start: "09:00", end: "10:00", subj: "Управління експ. та функц. характ. ПЗ", type: "ZALIK", room: "1416", teacher: "Гавенко О.В." }] 
     },
 };
 
@@ -229,6 +232,13 @@ function applyLateMayFilter(lessons, targetDate) {
             return true;
         });
     }
+
+    const sem5PeEndStart = new Date('2026-12-01T00:00:00');
+    const sem5PeEndStop = new Date('2027-01-01T23:59:59');
+    if (targetDate >= sem5PeEndStart && targetDate <= sem5PeEndStop) {
+        return lessons.filter(l => !l.subj.toLowerCase().includes("фізична культура"));
+    }
+
     return lessons;
 }
 
@@ -417,7 +427,7 @@ function renderSchedule() {
     const periodType = getPeriodType(displayDate, semInfo.config);
 
     if (periodType === 'holidays') {
-        const isWinter = displayDate.getMonth() === 0 || displayDate.getMonth() === 11;
+        const isWinter = [0, 1, 11].includes(displayDate.getMonth());
         const icon = isWinter ? 'bx-cloud-snow' : 'bx-sun';
         const title = isWinter ? 'Зимові канікули!' : 'Літні канікули!';
         container.innerHTML = `
@@ -526,7 +536,7 @@ function updateStatus() {
     const subtitleEl = document.getElementById('time-left-desc');
 
     if (periodType === 'holidays') {
-        const isWinter = now.getMonth() === 0 || now.getMonth() === 11;
+        const isWinter = [0, 1, 11].includes(now.getMonth());
         titleEl.innerText = isWinter ? "Зимові канікули!" : "Літні канікули!";
         timerEl.innerHTML = isWinter ? "<i class='bx bx-cloud-snow'></i>" : "<i class='bx bx-sun'></i>";
         subtitleEl.innerHTML = isWinter ? "<i class='bx bx-cloud-snow'></i> Насолоджуйся відпочинком" : "<i class='bx bx-sun'></i> Насолоджуйся відпочинком";

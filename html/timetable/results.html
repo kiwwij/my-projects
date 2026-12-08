@@ -7,16 +7,18 @@
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/10691/10691802.png">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <link rel="stylesheet" href="../../css/timetable.css">
+    <link rel="stylesheet" href="../../css/timetable/weather-fx.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
 
 <div class="container">
-    <div class="controls" style="justify-content: flex-start; gap: 15px; margin-bottom: 25px;">
-        <a href="../timetable.html" class="nav-btn" style="text-decoration: none; width: 40px; height: 40px;">
+    <div class="controls weather-fx-header">
+        <a href="../timetable.html" class="nav-btn" style="text-decoration: none; width: 40px; height: 40px; flex-shrink: 0;">
             <i class='bx bx-arrow-back' style="font-size: 1.5rem;"></i>
         </a>
         <div class="date-display" style="font-size: 1.3rem;">Результати сесій</div>
+        <div class="weather-fx-slot" data-weather-fx-toggle></div>
     </div>
 
     <div style="background: var(--card-bg); padding: 15px; border-radius: 16px; margin-bottom: 25px; box-shadow: 0 8px 25px rgba(0,0,0,0.2); position: relative;">
@@ -49,14 +51,13 @@
     <div id="results-content" style="display: flex; flex-direction: column; gap: 12px;"></div>
 </div>
 
+<footer class="site-footer">
+    <span class="footer-copy">&copy; <span id="copyright-years">2026</span> <span class="footer-author">kiwwij</span></span>
+</footer>
+
 <script src="../../js/timetable/resultsData.js"></script>
 <script src="../../js/timetable/results.js"></script>
-
-<div style="text-align: center; opacity: 0.5; font-size: 12px; margin-top: 25px; padding-bottom: 10px;">
-    &copy; <span id="current-year"></span> kiwwij
-</div>
-
-<script>document.getElementById('current-year').innerText = new Date().getFullYear();</script>
-
+<script src="../../js/timetable/weather-fx.js"></script>
+<script src="../../js/timetable/footer.js"></script>
 </body>
 </html>
