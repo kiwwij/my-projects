@@ -21,20 +21,59 @@ body.weather-fx-active .weather-fx-canvas {
 }
 
 .container,
-body > div:not(.weather-fx-canvas) {
+.site-footer,
+body > div:not(.weather-fx-canvas),
+body > footer {
     position: relative;
     z-index: 2;
 }
 
+.weather-fx-host,
+.weather-fx-host *,
+.weather-fx-header,
+.weather-fx-header * {
+    box-sizing: border-box;
+}
+
 .weather-fx-host {
     flex-wrap: nowrap;
-    align-items: stretch;
+    align-items: center;
+    gap: 8px;
+}
+
+.weather-fx-host .settings-select {
+    height: 38px;
+    padding: 0 10px;
+    min-width: 0;
+}
+
+.weather-fx-host #group-select {
+    flex: 0.85 1 0;
+}
+
+.weather-fx-host #subgroup-select {
+    flex: 1.15 1 0;
+}
+
+.weather-fx-host .stats-icon-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
 }
 
 .weather-fx-header {
     justify-content: flex-start;
+    align-items: center;
     gap: 12px;
     margin-bottom: 25px;
+}
+
+.weather-fx-header .date-display {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .weather-fx-slot {
@@ -56,7 +95,7 @@ body > div:not(.weather-fx-canvas) {
     align-items: center;
     gap: 8px;
     height: 38px;
-    padding: 0 10px 0 8px;
+    padding: 0 10px 0 7px;
     background: var(--card-bg);
     color: var(--text-main);
     border: 1px solid #333;
@@ -68,6 +107,7 @@ body > div:not(.weather-fx-canvas) {
     transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease, transform 0.15s ease;
     white-space: nowrap;
     user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .weather-fx-toggle:hover {
@@ -76,10 +116,11 @@ body > div:not(.weather-fx-canvas) {
 }
 
 .weather-fx-toggle:active {
-    transform: scale(0.98);
+    transform: scale(0.985);
 }
 
 .weather-fx-toggle.is-on {
+    border-color: var(--wfx-accent);
     border-color: color-mix(in srgb, var(--wfx-accent) 55%, #333);
     background: linear-gradient(
         135deg,
@@ -103,8 +144,16 @@ body > div:not(.weather-fx-canvas) {
     transition: color 0.25s ease, background-color 0.25s ease;
 }
 
+.wfx-icon-wrap i {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
 .weather-fx-toggle.is-on .wfx-icon-wrap {
     color: var(--wfx-accent);
+    background: rgba(59, 130, 246, 0.18);
     background: color-mix(in srgb, var(--wfx-accent) 18%, transparent);
 }
 
@@ -123,6 +172,7 @@ body > div:not(.weather-fx-canvas) {
     align-items: flex-start;
     gap: 2px;
     text-align: left;
+    min-width: 0;
 }
 
 .wfx-label {
@@ -130,6 +180,7 @@ body > div:not(.weather-fx-canvas) {
     font-weight: 600;
     color: var(--text-main);
     letter-spacing: 0.1px;
+    flex-shrink: 0;
 }
 
 .wfx-status {
@@ -139,16 +190,18 @@ body > div:not(.weather-fx-canvas) {
     max-width: 96px;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .weather-fx-toggle.is-on .wfx-status {
+    color: var(--wfx-accent);
     color: color-mix(in srgb, var(--wfx-accent) 85%, #ffffff);
 }
 
 .wfx-switch {
     position: relative;
-    width: 30px;
-    height: 17px;
+    width: 32px;
+    height: 18px;
     border-radius: 999px;
     background: #2f2f35;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -161,20 +214,21 @@ body > div:not(.weather-fx-canvas) {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 11px;
-    height: 11px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
     background: #8b8b96;
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .weather-fx-toggle.is-on .wfx-switch {
+    background: rgba(59, 130, 246, 0.28);
     background: color-mix(in srgb, var(--wfx-accent) 32%, #18181b);
     border-color: color-mix(in srgb, var(--wfx-accent) 70%, transparent);
 }
 
 .weather-fx-toggle.is-on .wfx-thumb {
-    transform: translateX(13px);
+    transform: translateX(14px);
     background: var(--wfx-accent);
     box-shadow: 0 0 8px var(--wfx-accent);
 }
@@ -238,40 +292,52 @@ body > div:not(.weather-fx-canvas) {
     font-size: 0.72rem;
 }
 
-@media (max-width: 540px) {
+@media (hover: none) {
+    .wfx-tooltip {
+        display: none;
+    }
+}
+
+@media (max-width: 580px) {
     .weather-fx-host {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 38px 38px;
+        gap: 8px;
+        align-items: center;
     }
 
-    .weather-fx-host #group-select {
-        order: 1;
-    }
-
-    .weather-fx-host #subgroup-select {
-        order: 2;
-    }
-
-    .weather-fx-host .stats-icon-btn {
-        order: 3;
+    .weather-fx-host .settings-select {
+        width: 100%;
         height: 38px;
+        padding: 0 8px;
+        font-size: 0.85rem;
     }
 
     .weather-fx-host .weather-fx-slot {
+        grid-column: 1 / -1;
         order: 4;
-        flex: 0 0 100%;
+        width: 100%;
     }
 
     .weather-fx-host .weather-fx-toggle {
         width: 100%;
-        justify-content: space-between;
-        padding: 0 12px 0 10px;
+        height: 40px;
+        padding: 0 12px 0 8px;
+        gap: 10px;
+    }
+
+    .weather-fx-host .wfx-icon-wrap {
+        width: 26px;
+        height: 26px;
+        font-size: 1.1rem;
     }
 
     .weather-fx-host .wfx-text {
+        flex: 1;
+        min-width: 0;
         flex-direction: row;
         align-items: center;
         gap: 8px;
-        margin-right: auto;
     }
 
     .weather-fx-host .wfx-label {
@@ -280,7 +346,7 @@ body > div:not(.weather-fx-canvas) {
 
     .weather-fx-host .wfx-status {
         font-size: 0.74rem;
-        max-width: 140px;
+        max-width: none;
         padding-left: 8px;
         border-left: 1px solid rgba(255, 255, 255, 0.12);
     }
@@ -290,38 +356,108 @@ body > div:not(.weather-fx-canvas) {
     }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 560px) {
     .weather-fx-header {
         flex-wrap: wrap;
         row-gap: 10px;
+        column-gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .weather-fx-header .nav-btn {
+        width: 36px !important;
+        height: 36px !important;
+    }
+
+    .weather-fx-header .nav-btn i {
+        font-size: 1.3rem !important;
+    }
+
+    .weather-fx-header .date-display {
+        font-size: 1.1rem !important;
     }
 
     .weather-fx-header .weather-fx-slot {
         flex: 0 0 100%;
+        width: 100%;
         margin-left: 0;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
     }
 
     .weather-fx-header .weather-fx-toggle {
         width: 100%;
-        justify-content: space-between;
-        padding: 0 12px 0 10px;
+        height: 38px;
+        padding: 0 10px 0 7px;
+        gap: 10px;
+        background: rgba(255, 255, 255, 0.03);
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .weather-fx-header .weather-fx-toggle.is-on {
+        border-color: color-mix(in srgb, var(--wfx-accent) 45%, rgba(255, 255, 255, 0.1));
+        background: linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--wfx-accent) 14%, rgba(255, 255, 255, 0.03)),
+            rgba(255, 255, 255, 0.03)
+        );
     }
 
     .weather-fx-header .wfx-text {
+        flex: 1;
+        min-width: 0;
         flex-direction: row;
         align-items: center;
         gap: 8px;
-        margin-right: auto;
     }
 
     .weather-fx-header .wfx-label {
-        font-size: 0.82rem;
+        font-size: 0.8rem;
     }
 
     .weather-fx-header .wfx-status {
-        font-size: 0.74rem;
-        max-width: 140px;
+        font-size: 0.72rem;
+        max-width: none;
         padding-left: 8px;
         border-left: 1px solid rgba(255, 255, 255, 0.12);
+    }
+}
+
+@media (max-width: 420px) {
+    body {
+        padding: 14px 12px;
+    }
+
+    .weather-fx-host {
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr) 36px 36px;
+        gap: 6px;
+    }
+
+    .weather-fx-host .settings-select {
+        font-size: 0.8rem;
+        padding: 0 6px;
+    }
+
+    .weather-fx-host .stats-icon-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 1.2rem;
+    }
+}
+
+.weather-fx-toggle {
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.wfx-text {
+    overflow: hidden;
+}
+
+@media (max-width: 580px) {
+    .weather-fx-host .wfx-status,
+    .weather-fx-header .wfx-status {
+        min-width: 0;
+        flex: 1;
     }
 }

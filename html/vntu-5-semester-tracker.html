@@ -86,6 +86,29 @@
             letter-spacing: 1px;
         }
 
+        .archive-notice {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid var(--status-2);
+            border-radius: 3px;
+            background: rgba(74, 222, 128, 0.08);
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--status-2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .archive-notice span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
         .controls {
             display: flex;
             gap: 10px;
@@ -386,6 +409,11 @@
                 </button>
             </div>
         </div>
+
+        <div class="archive-notice">
+            <span><i class='bx bxs-lock-alt'></i> Усі лабораторні захищені — змінити нічого не можна</span>
+            <span><i class='bx bx-calendar-check'></i> Остання дата здачі: 09.12.2026</span>
+        </div>
         
         <div class="header-progress-container">
             <div class="header-progress-info">
@@ -402,7 +430,13 @@
 
     <script>
         const LOCKED_TASKS = {
-            // сюди всавити експорт з сайту
+            "cg": [2, 2, 2, 2, 2, 2, 2],
+            "os": [2, 2, 2, 2, 2, 2, 2, 2],
+            "qa": [2, 2, 2, 2, 2, 2, 2, 2],
+            "ops": [2, 2, 2, 2, 2, 2],
+            "eco": [2, 2, 2, 2, 2, 2, 2, 2, 0],
+            "math": [2, 2, 2, 2, 2, 2],
+            "coursework": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
         };
 
         const subjects = [

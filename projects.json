@@ -193,7 +193,8 @@
   "my-expenses.html": {
     "image": "bx bxs-wallet-alt",
     "description": "My personal expense tracker.",
-    "stack": ["html", "css", "js", "github"]
+    "stack": ["html", "css", "js", "github"],
+    "date": "2026-02-05"
   },
   "history.html": {
     "image": "bx bxs-ship",
