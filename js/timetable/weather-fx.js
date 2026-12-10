@@ -16,6 +16,8 @@
         storm: { label: 'Гроза', icon: 'bx-cloud-lightning', accent: '#a855f7' }
     };
 
+    const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
     const state = {
         enabled: loadEnabledState(),
         mode: getDefaultModeByHour(),
@@ -28,12 +30,14 @@
         intensity: 1,
         width: window.innerWidth,
         height: window.innerHeight,
-        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        dpr: Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 1.5 : 2),
         rafId: null,
         lastTime: 0,
         elapsed: 0,
         stopTimeout: null,
-        reducedMotion: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        switchTimeout: null,
+        sceneBuilt: false,
+        reducedMotion: Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     };
 
     let backCanvas = null;
@@ -41,6 +45,7 @@
     let backCtx = null;
     let frontCtx = null;
     let scene = createEmptyScene();
+    const spriteCache = new Map();
 
     function loadEnabledState() {
         const saved = localStorage.getItem(STORAGE_ENABLED_KEY);
@@ -100,6 +105,71 @@
         return min + Math.random() * (max - min);
     }
 
+    function wrapValue(val, min, max) {
+        const span = max - min;
+        if (span <= 0) return min;
+        return min + ((((val - min) % span) + span) % span);
+    }
+
+    function getRadialSprite(key, size, stops) {
+        if (spriteCache.has(key)) return spriteCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const half = size * 0.5;
+        const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+        stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        spriteCache.set(key, c);
+        return c;
+    }
+
+    function getCloudSprite(rgb) {
+        return getRadialSprite(`blob-${rgb}`, 128, [
+            [0, `rgba(${rgb}, 1)`],
+            [0.45, `rgba(${rgb}, 0.55)`],
+            [0.75, `rgba(${rgb}, 0.16)`],
+            [1, `rgba(${rgb}, 0)`]
+        ]);
+    }
+
+    function getDropletSprite() {
+        const key = 'lens-droplet';
+        if (spriteCache.has(key)) return spriteCache.get(key);
+        const size = 48;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const half = size * 0.5;
+        const grad = ctx.createRadialGradient(half * 0.72, half * 0.72, size * 0.04, half, half, half);
+        grad.addColorStop(0, 'rgba(224, 242, 254, 1)');
+        grad.addColorStop(0.62, 'rgba(147, 197, 253, 0.45)');
+        grad.addColorStop(1, 'rgba(147, 197, 253, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(half, half, half, 0, Math.PI * 2);
+        ctx.fill();
+        spriteCache.set(key, c);
+        return c;
+    }
+
+    function measureCanvasDimensions() {
+        if (!backCanvas) {
+            return {
+                width: window.innerWidth,
+                height: window.innerHeight
+            };
+        }
+        const rect = backCanvas.getBoundingClientRect();
+        return {
+            width: Math.max(1, Math.round(rect.width || window.innerWidth)),
+            height: Math.max(1, Math.round(rect.height || window.innerHeight))
+        };
+    }
+
     function ensureCanvases() {
         if (backCanvas && frontCanvas) return;
 
@@ -116,26 +186,86 @@
         document.body.prepend(backCanvas);
         document.body.appendChild(frontCanvas);
 
-        backCtx = backCanvas.getContext('2d');
-        frontCtx = frontCanvas.getContext('2d');
-        resizeCanvases();
+        backCtx = backCanvas.getContext('2d', { alpha: true });
+        frontCtx = frontCanvas.getContext('2d', { alpha: true });
+
+        const dims = measureCanvasDimensions();
+        applyCanvasSize(dims.width, dims.height, true);
     }
 
-    function resizeCanvases() {
+    function applyCanvasSize(newWidth, newHeight, isInitial) {
         if (!backCanvas || !frontCanvas) return;
-        state.width = window.innerWidth;
-        state.height = window.innerHeight;
-        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const oldWidth = state.width;
+        const oldHeight = state.height;
+        const nextDpr = Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 1.5 : 2);
+
+        const targetWidth = Math.max(1, newWidth);
+        const targetHeight = Math.max(1, newHeight);
+
+        state.width = targetWidth;
+        state.height = targetHeight;
+        state.dpr = nextDpr;
+
+        const pixelW = Math.floor(targetWidth * nextDpr);
+        const pixelH = Math.floor(targetHeight * nextDpr);
 
         [backCanvas, frontCanvas].forEach((canvas) => {
-            canvas.width = Math.floor(state.width * state.dpr);
-            canvas.height = Math.floor(state.height * state.dpr);
+            if (canvas.width !== pixelW || canvas.height !== pixelH) {
+                canvas.width = pixelW;
+                canvas.height = pixelH;
+            }
         });
 
-        backCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-        frontCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        backCtx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
+        frontCtx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
 
-        rebuildScene();
+        if (isInitial || !state.sceneBuilt) {
+            rebuildScene();
+        } else {
+            adaptSceneToSize(oldWidth, oldHeight, targetWidth, targetHeight);
+        }
+
+        if (state.enabled) {
+            updateAndDraw(0);
+        }
+    }
+
+    function handleViewportResize() {
+        if (!backCanvas || !frontCanvas) return;
+        const dims = measureCanvasDimensions();
+        const widthChanged = Math.abs(dims.width - state.width) > 2;
+        const heightGrew = dims.height > state.height + 2;
+        const heightChangedSignificantly = Math.abs(dims.height - state.height) > 220;
+
+        if (!widthChanged && !heightGrew && !heightChangedSignificantly) {
+            return;
+        }
+
+        const nextHeight = widthChanged ? dims.height : Math.max(state.height, dims.height);
+        applyCanvasSize(dims.width, nextHeight, false);
+    }
+
+    function adaptSceneToSize(oldW, oldH, newW, newH) {
+        const sx = oldW > 0 ? newW / oldW : 1;
+        const sy = oldH > 0 ? newH / oldH : 1;
+
+        const scalePointList = (list) => {
+            list.forEach((p) => {
+                if (typeof p.x === 'number') p.x *= sx;
+                if (typeof p.bx === 'number') p.bx *= sx;
+                if (typeof p.y === 'number') p.y *= sy;
+                if (typeof p.baseY === 'number') p.baseY *= sy;
+            });
+        };
+
+        scalePointList(scene.backParticles);
+        scalePointList(scene.frontParticles);
+        scalePointList(scene.stars);
+        scalePointList(scene.cloudsBack);
+        scalePointList(scene.cloudsFront);
+        scalePointList(scene.droplets);
+        scalePointList(scene.splashes);
     }
 
     function getDensityScale() {
@@ -145,6 +275,7 @@
 
     function rebuildScene() {
         scene = createEmptyScene();
+        state.sceneBuilt = true;
         const w = state.width;
         const h = state.height;
         const scale = getDensityScale();
@@ -153,28 +284,34 @@
         if (mode === 'clear-day') {
             const backCount = Math.round(28 * scale);
             for (let i = 0; i < backCount; i++) {
+                const r = rand(1.4, 3.8);
+                const pad = r * 2.2 + 12;
                 scene.backParticles.push({
-                    x: rand(0, w),
-                    y: rand(0, h),
-                    r: rand(1.4, 3.8),
+                    x: rand(-pad, w + pad),
+                    y: rand(-pad, h + pad),
+                    r,
+                    pad,
                     vx: rand(-8, 12),
                     vy: rand(-10, -3),
                     alpha: rand(0.12, 0.32),
                     phase: rand(0, Math.PI * 2),
-                    speed: rand(0.8, 1.8)
+                    speed: rand(0.75, 1.65)
                 });
             }
             const frontCount = Math.round(9 * scale);
             for (let i = 0; i < frontCount; i++) {
+                const r = rand(5, 13);
+                const pad = r + 20;
                 scene.frontParticles.push({
-                    x: rand(0, w),
-                    y: rand(0, h),
-                    r: rand(5, 13),
+                    x: rand(-pad, w + pad),
+                    y: rand(-pad, h + pad),
+                    r,
+                    pad,
                     vx: rand(-10, 14),
                     vy: rand(-12, -4),
                     alpha: rand(0.08, 0.2),
                     phase: rand(0, Math.PI * 2),
-                    speed: rand(0.6, 1.4)
+                    speed: rand(0.55, 1.3)
                 });
             }
         } else if (mode === 'clear-night') {
@@ -187,21 +324,24 @@
                     r: rand(0.7, 2.0),
                     baseAlpha: rand(0.25, 0.8),
                     phase: rand(0, Math.PI * 2),
-                    speed: rand(0.9, 2.8),
+                    speed: rand(0.9, 2.6),
                     tint: tints[Math.floor(Math.random() * tints.length)]
                 });
             }
             const frontCount = Math.round(7 * scale);
             for (let i = 0; i < frontCount; i++) {
+                const r = rand(3.5, 8.5);
+                const pad = r + 18;
                 scene.frontParticles.push({
-                    x: rand(0, w),
-                    y: rand(0, h),
-                    r: rand(3.5, 8.5),
+                    x: rand(-pad, w + pad),
+                    y: rand(-pad, h + pad),
+                    r,
+                    pad,
                     vx: rand(-6, 6),
                     vy: rand(-8, -2),
                     alpha: rand(0.08, 0.2),
                     phase: rand(0, Math.PI * 2),
-                    speed: rand(0.7, 1.6)
+                    speed: rand(0.65, 1.5)
                 });
             }
             scene.nextShootingStar = rand(4, 10);
@@ -209,31 +349,47 @@
             const isFog = mode === 'fog';
             const backCount = isFog ? 12 : 10;
             for (let i = 0; i < backCount; i++) {
+                const rx = rand(isFog ? 220 : 170, isFog ? 420 : 340);
+                const pad = rx * 1.15;
+                const baseY = isFog ? rand(h * 0.08, h * 0.92) : rand(-20, h * 0.65);
                 scene.cloudsBack.push({
-                    x: rand(-w * 0.2, w * 1.2),
-                    y: isFog ? rand(h * 0.08, h * 0.92) : rand(-40, h * 0.65),
-                    rx: rand(isFog ? 220 : 170, isFog ? 420 : 340),
+                    x: -pad + ((i + Math.random() * 0.85) / backCount) * (w + pad * 2),
+                    baseY,
+                    y: baseY,
+                    rx,
                     ry: rand(isFog ? 75 : 60, isFog ? 140 : 120),
-                    vx: rand(isFog ? 8 : 10, isFog ? 22 : 26) * (i % 3 === 0 ? -0.6 : 1),
-                    alpha: isFog ? rand(0.08, 0.16) : rand(0.06, 0.13)
+                    vx: rand(isFog ? 7 : 9, isFog ? 20 : 24) * (i % 3 === 0 ? -0.6 : 1),
+                    alpha: isFog ? rand(0.08, 0.16) : rand(0.06, 0.13),
+                    phase: rand(0, Math.PI * 2),
+                    bobAmp: rand(6, 16),
+                    bobSpeed: rand(0.18, 0.4),
+                    pulseSpeed: rand(0.2, 0.45)
                 });
             }
             const frontCount = isFog ? 5 : 3;
             for (let i = 0; i < frontCount; i++) {
+                const rx = rand(180, 340);
+                const pad = rx * 1.15;
+                const baseY = isFog ? rand(h * 0.12, h * 0.88) : rand(h * 0.05, h * 0.55);
                 scene.cloudsFront.push({
-                    x: rand(-w * 0.2, w * 1.2),
-                    y: isFog ? rand(h * 0.12, h * 0.88) : rand(h * 0.05, h * 0.55),
-                    rx: rand(180, 340),
+                    x: -pad + ((i + Math.random() * 0.85) / frontCount) * (w + pad * 2),
+                    baseY,
+                    y: baseY,
+                    rx,
                     ry: rand(55, 110),
-                    vx: rand(14, 30),
-                    alpha: isFog ? rand(0.045, 0.095) : rand(0.03, 0.065)
+                    vx: rand(12, 26),
+                    alpha: isFog ? rand(0.045, 0.095) : rand(0.03, 0.065),
+                    phase: rand(0, Math.PI * 2),
+                    bobAmp: rand(5, 14),
+                    bobSpeed: rand(0.2, 0.45),
+                    pulseSpeed: rand(0.22, 0.5)
                 });
             }
         } else if (mode === 'drizzle' || mode === 'rain' || mode === 'storm') {
             const isDrizzle = mode === 'drizzle';
             const isStorm = mode === 'storm';
-            const baseBack = isStorm ? 135 : (isDrizzle ? 65 : 105);
-            const baseFront = isStorm ? 24 : (isDrizzle ? 10 : 18);
+            const baseBack = isStorm ? 130 : (isDrizzle ? 62 : 100);
+            const baseFront = isStorm ? 22 : (isDrizzle ? 10 : 16);
             const backCount = Math.round(baseBack * scale);
             const frontCount = Math.round(baseFront * scale);
 
@@ -245,45 +401,69 @@
             }
             if (isStorm) {
                 for (let i = 0; i < 8; i++) {
+                    const rx = rand(200, 380);
+                    const pad = rx * 1.15;
+                    const baseY = rand(-20, h * 0.35);
                     scene.cloudsBack.push({
-                        x: rand(-w * 0.1, w * 1.1),
-                        y: rand(-30, h * 0.35),
-                        rx: rand(200, 380),
+                        x: -pad + ((i + Math.random() * 0.85) / 8) * (w + pad * 2),
+                        baseY,
+                        y: baseY,
+                        rx,
                         ry: rand(65, 120),
-                        vx: rand(16, 32),
-                        alpha: rand(0.08, 0.16)
+                        vx: rand(14, 28),
+                        alpha: rand(0.08, 0.16),
+                        phase: rand(0, Math.PI * 2),
+                        bobAmp: rand(5, 12),
+                        bobSpeed: rand(0.25, 0.5),
+                        pulseSpeed: rand(0.25, 0.55)
                     });
                 }
                 scene.nextLightning = rand(3.5, 9);
             }
             const dropletCount = isDrizzle ? 4 : 6;
             for (let i = 0; i < dropletCount; i++) {
-                scene.droplets.push(createLensDroplet(w, h));
+                scene.droplets.push(createLensDroplet(w, h, true));
             }
         } else if (mode === 'snow') {
-            const backCount = Math.round(92 * scale);
+            const backCount = Math.round(90 * scale);
             const frontCount = Math.round(16 * scale);
 
             for (let i = 0; i < backCount; i++) {
+                const r = rand(1.2, 3.4);
+                const swayAmp = rand(10, 26);
+                const padX = swayAmp + r * 2 + 28;
+                const padY = r * 2 + 24;
+                const bx = rand(-padX, w + padX);
                 scene.backParticles.push({
-                    x: rand(0, w),
-                    y: rand(0, h),
-                    r: rand(1.2, 3.4),
-                    vy: rand(28, 72),
-                    swayAmp: rand(10, 28),
-                    swaySpeed: rand(0.7, 1.8),
+                    bx,
+                    x: bx,
+                    y: rand(-padY, h + padY),
+                    r,
+                    padX,
+                    padY,
+                    vy: rand(28, 70),
+                    swayAmp,
+                    swaySpeed: rand(0.7, 1.7),
                     phase: rand(0, Math.PI * 2),
                     alpha: rand(0.35, 0.82)
                 });
             }
             for (let i = 0; i < frontCount; i++) {
+                const r = rand(4.5, 9.5);
+                const swayAmp = rand(16, 34);
+                const padX = swayAmp + r * 2 + 34;
+                const padY = r * 2 + 28;
+                const bx = rand(-padX, w + padX);
                 scene.frontParticles.push({
-                    x: rand(0, w),
-                    y: rand(0, h),
-                    r: rand(4.5, 9.5),
-                    vy: rand(42, 92),
-                    swayAmp: rand(16, 38),
-                    swaySpeed: rand(0.6, 1.4),
+                    bx,
+                    x: bx,
+                    y: rand(-padY, h + padY),
+                    r,
+                    padX,
+                    padY,
+                    vy: rand(42, 88),
+                    swayAmp,
+                    swaySpeed: rand(0.6, 1.35),
                     phase: rand(0, Math.PI * 2),
                     alpha: rand(0.18, 0.42)
                 });
@@ -294,24 +474,30 @@
     function createRaindrop(w, h, isFront, isDrizzle, isStorm) {
         const speedBase = isFront ? 760 : 540;
         const speedMult = isDrizzle ? 0.65 : (isStorm ? 1.25 : 1);
+        const len = rand(isFront ? 18 : 11, isFront ? 34 : 24) * (isDrizzle ? 0.65 : 1);
+        const padX = 180;
+        const top = -len - 20;
+        const bottom = h + len + 20;
+        const bucket = Math.floor(Math.random() * 3);
         return {
-            x: rand(-120, w + 120),
-            y: rand(-h, h),
-            len: rand(isFront ? 18 : 11, isFront ? 34 : 24) * (isDrizzle ? 0.65 : 1),
-            vy: rand(speedBase * 0.8, speedBase * 1.25) * speedMult,
-            width: isFront ? rand(1.2, 2.0) : rand(0.7, 1.3),
-            alpha: isFront ? rand(0.14, 0.3) : rand(0.18, 0.45)
+            x: rand(-padX, w + padX),
+            y: rand(top, bottom),
+            len,
+            vy: rand(speedBase * 0.82, speedBase * 1.22) * speedMult,
+            bucket
         };
     }
 
-    function createLensDroplet(w, h) {
+    function createLensDroplet(w, h, initial) {
+        const maxLife = rand(5.0, 9.0);
         return {
-            x: rand(w * 0.05, w * 0.95),
-            y: rand(h * 0.08, h * 0.85),
-            r: rand(2.2, 4.8),
-            life: rand(0, 6),
-            maxLife: rand(4.5, 8.5),
-            vy: rand(2, 7)
+            x: rand(w * 0.06, w * 0.94),
+            y: rand(h * 0.08, h * 0.84),
+            r: rand(2.4, 4.8),
+            life: initial ? rand(0, maxLife) : 0,
+            delay: initial ? 0 : rand(0.4, 2.2),
+            maxLife,
+            vy: rand(2, 6.5)
         };
     }
 
@@ -434,24 +620,25 @@
         }
     }
 
-    function drawSoftBlob(ctx, x, y, rx, ry, rgb, alpha) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(1, ry / rx);
-        const grad = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-        grad.addColorStop(0, `rgba(${rgb}, ${alpha})`);
-        grad.addColorStop(0.55, `rgba(${rgb}, ${alpha * 0.45})`);
-        grad.addColorStop(1, `rgba(${rgb}, 0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+    function drawCloudsLayer(ctx, clouds, rgb, dt, w) {
+        if (!clouds.length) return;
+        const sprite = getCloudSprite(rgb);
+        for (let i = 0; i < clouds.length; i++) {
+            const c = clouds[i];
+            const pad = c.rx * 1.15;
+            c.x = wrapValue(c.x + c.vx * dt, -pad, w + pad);
+            c.y = c.baseY + Math.sin(state.elapsed * c.bobSpeed + c.phase) * c.bobAmp;
+            const alpha = c.alpha * (0.86 + 0.14 * Math.sin(state.elapsed * c.pulseSpeed + c.phase));
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(sprite, c.x - c.rx, c.y - c.ry, c.rx * 2, c.ry * 2);
+        }
+        ctx.globalAlpha = 1;
     }
 
     function updateAndDraw(dt) {
         const w = state.width;
         const h = state.height;
+        const visibleH = Math.min(h, window.innerHeight || h);
         const mode = state.mode;
         state.elapsed += dt;
 
@@ -461,40 +648,35 @@
         drawAmbientGlow(backCtx);
 
         if (mode === 'clear-day') {
-            scene.backParticles.forEach((p) => {
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                if (p.y < -15) { p.y = h + 15; p.x = rand(0, w); }
-                if (p.x < -15) p.x = w + 15;
-                if (p.x > w + 15) p.x = -15;
+            const backSprite = getRadialSprite('sun-back', 32, [
+                [0, 'rgba(254, 240, 138, 1)'],
+                [1, 'rgba(251, 191, 36, 0)']
+            ]);
+            const frontSprite = getRadialSprite('sun-front', 48, [
+                [0, 'rgba(254, 243, 199, 1)'],
+                [0.5, 'rgba(251, 191, 36, 0.4)'],
+                [1, 'rgba(251, 191, 36, 0)']
+            ]);
 
+            scene.backParticles.forEach((p) => {
+                p.x = wrapValue(p.x + p.vx * dt, -p.pad, w + p.pad);
+                p.y = wrapValue(p.y + p.vy * dt, -p.pad, h + p.pad);
                 const a = p.alpha * (0.55 + 0.45 * Math.sin(state.elapsed * p.speed + p.phase));
-                const grad = backCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2);
-                grad.addColorStop(0, `rgba(254, 240, 138, ${a})`);
-                grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-                backCtx.fillStyle = grad;
-                backCtx.beginPath();
-                backCtx.arc(p.x, p.y, p.r * 2, 0, Math.PI * 2);
-                backCtx.fill();
+                const d = p.r * 4;
+                backCtx.globalAlpha = a;
+                backCtx.drawImage(backSprite, p.x - d * 0.5, p.y - d * 0.5, d, d);
             });
+            backCtx.globalAlpha = 1;
 
             scene.frontParticles.forEach((p) => {
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                if (p.y < -30) { p.y = h + 30; p.x = rand(0, w); }
-                if (p.x < -30) p.x = w + 30;
-                if (p.x > w + 30) p.x = -30;
-
+                p.x = wrapValue(p.x + p.vx * dt, -p.pad, w + p.pad);
+                p.y = wrapValue(p.y + p.vy * dt, -p.pad, h + p.pad);
                 const a = p.alpha * (0.45 + 0.55 * Math.sin(state.elapsed * p.speed + p.phase));
-                const grad = frontCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-                grad.addColorStop(0, `rgba(254, 243, 199, ${a})`);
-                grad.addColorStop(0.5, `rgba(251, 191, 36, ${a * 0.4})`);
-                grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-                frontCtx.fillStyle = grad;
-                frontCtx.beginPath();
-                frontCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                frontCtx.fill();
+                const d = p.r * 2;
+                frontCtx.globalAlpha = a;
+                frontCtx.drawImage(frontSprite, p.x - p.r, p.y - p.r, d, d);
             });
+            frontCtx.globalAlpha = 1;
         } else if (mode === 'clear-night') {
             scene.stars.forEach((s) => {
                 const a = s.baseAlpha * (0.4 + 0.6 * Math.sin(state.elapsed * s.speed + s.phase));
@@ -520,109 +702,142 @@
             if (scene.shootingStar) {
                 const st = scene.shootingStar;
                 st.life += dt;
-                st.x += st.vx * dt;
-                st.y += st.vy * dt;
-                const progress = st.life / st.maxLife;
-                const alpha = Math.sin(progress * Math.PI) * 0.85;
+                if (st.life >= st.maxLife) {
+                    scene.shootingStar = null;
+                } else {
+                    st.x += st.vx * dt;
+                    st.y += st.vy * dt;
+                    const progress = st.life / st.maxLife;
+                    const alpha = Math.sin(progress * Math.PI) * 0.85;
 
-                const tailX = st.x - st.vx * 0.14;
-                const tailY = st.y - st.vy * 0.14;
-                const grad = backCtx.createLinearGradient(st.x, st.y, tailX, tailY);
-                grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
-                grad.addColorStop(0.4, `rgba(165, 180, 252, ${alpha * 0.5})`);
-                grad.addColorStop(1, 'rgba(165, 180, 252, 0)');
+                    const tailX = st.x - st.vx * 0.14;
+                    const tailY = st.y - st.vy * 0.14;
+                    const grad = backCtx.createLinearGradient(st.x, st.y, tailX, tailY);
+                    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+                    grad.addColorStop(0.4, `rgba(165, 180, 252, ${alpha * 0.5})`);
+                    grad.addColorStop(1, 'rgba(165, 180, 252, 0)');
 
-                backCtx.strokeStyle = grad;
-                backCtx.lineWidth = 1.8;
-                backCtx.beginPath();
-                backCtx.moveTo(st.x, st.y);
-                backCtx.lineTo(tailX, tailY);
-                backCtx.stroke();
-
-                if (st.life >= st.maxLife) scene.shootingStar = null;
+                    backCtx.strokeStyle = grad;
+                    backCtx.lineWidth = 1.8;
+                    backCtx.beginPath();
+                    backCtx.moveTo(st.x, st.y);
+                    backCtx.lineTo(tailX, tailY);
+                    backCtx.stroke();
+                }
             }
 
+            const nightSprite = getRadialSprite('night-front', 40, [
+                [0, 'rgba(199, 210, 254, 1)'],
+                [1, 'rgba(129, 140, 248, 0)']
+            ]);
             scene.frontParticles.forEach((p) => {
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                if (p.y < -20) { p.y = h + 20; p.x = rand(0, w); }
-                if (p.x < -20) p.x = w + 20;
-                if (p.x > w + 20) p.x = -20;
-
+                p.x = wrapValue(p.x + p.vx * dt, -p.pad, w + p.pad);
+                p.y = wrapValue(p.y + p.vy * dt, -p.pad, h + p.pad);
                 const a = p.alpha * (0.35 + 0.65 * Math.sin(state.elapsed * p.speed + p.phase));
-                const grad = frontCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-                grad.addColorStop(0, `rgba(199, 210, 254, ${a})`);
-                grad.addColorStop(1, 'rgba(129, 140, 248, 0)');
-                frontCtx.fillStyle = grad;
-                frontCtx.beginPath();
-                frontCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                frontCtx.fill();
+                const d = p.r * 2;
+                frontCtx.globalAlpha = a;
+                frontCtx.drawImage(nightSprite, p.x - p.r, p.y - p.r, d, d);
             });
+            frontCtx.globalAlpha = 1;
         } else if (mode === 'cloudy' || mode === 'fog') {
             const rgb = mode === 'fog'
                 ? '203, 213, 225'
                 : (state.isDay ? '148, 163, 184' : '100, 116, 139');
 
-            scene.cloudsBack.forEach((c) => {
-                c.x += c.vx * dt;
-                if (c.vx > 0 && c.x - c.rx > w) c.x = -c.rx;
-                if (c.vx < 0 && c.x + c.rx < 0) c.x = w + c.rx;
-                drawSoftBlob(backCtx, c.x, c.y, c.rx, c.ry, rgb, c.alpha);
-            });
-
-            scene.cloudsFront.forEach((c) => {
-                c.x += c.vx * dt;
-                if (c.x - c.rx > w) c.x = -c.rx;
-                drawSoftBlob(frontCtx, c.x, c.y, c.rx, c.ry, rgb, c.alpha);
-            });
+            drawCloudsLayer(backCtx, scene.cloudsBack, rgb, dt, w);
+            drawCloudsLayer(frontCtx, scene.cloudsFront, rgb, dt, w);
         } else if (mode === 'drizzle' || mode === 'rain' || mode === 'storm') {
             const windFactor = Math.min(28, Math.max(4, state.windSpeed));
-            const slantX = (windFactor * 4.5 + (mode === 'storm' ? 45 : 15));
+            const slantX = windFactor * 4.5 + (mode === 'storm' ? 45 : 15);
+            const padX = 180;
 
             if (mode === 'storm') {
-                scene.cloudsBack.forEach((c) => {
-                    c.x += c.vx * dt;
-                    if (c.x - c.rx > w) c.x = -c.rx;
-                    drawSoftBlob(backCtx, c.x, c.y, c.rx, c.ry, '71, 85, 105', c.alpha);
-                });
+                drawCloudsLayer(backCtx, scene.cloudsBack, '71, 85, 105', dt, w);
             }
 
             const rainRgb = mode === 'storm' ? '196, 181, 253' : '147, 197, 253';
 
             const stepRain = (list, ctx, isFront) => {
-                ctx.lineCap = 'round';
-                list.forEach((r) => {
-                    const vx = slantX * (isFront ? 1.2 : 0.85);
+                if (!list.length) return;
+                const vx = slantX * (isFront ? 1.2 : 0.85);
+                const bucketAlphas = isFront ? [0.15, 0.22, 0.3] : [0.19, 0.31, 0.44];
+                const bucketWidths = isFront ? [1.2, 1.55, 1.95] : [0.75, 1.0, 1.25];
+                const buckets = [[], [], []];
+
+                for (let i = 0; i < list.length; i++) {
+                    const r = list[i];
+                    const prevY = r.y;
                     r.x += vx * dt;
                     r.y += r.vy * dt;
 
-                    if (r.y > h + 20) {
-                        if (!isFront && Math.random() < 0.14 && scene.splashes.length < 18) {
-                            scene.splashes.push({
-                                x: r.x,
-                                y: h - rand(2, 16),
-                                r: 1,
-                                maxR: rand(6, 13),
-                                alpha: rand(0.2, 0.38)
-                            });
-                        }
-                        r.y = rand(-80, -10);
-                        r.x = rand(-140, w + 140);
+                    if (
+                        !isFront &&
+                        dt > 0 &&
+                        prevY <= visibleH &&
+                        r.y > visibleH &&
+                        Math.random() < 0.14 &&
+                        scene.splashes.length < 18
+                    ) {
+                        scene.splashes.push({
+                            x: r.x,
+                            y: visibleH - rand(3, 14),
+                            r: 1,
+                            maxR: rand(6, 13),
+                            alpha: rand(0.2, 0.36)
+                        });
                     }
-                    if (r.x > w + 150) r.x = -120;
 
-                    const dx = (vx / r.vy) * r.len;
-                    const grad = ctx.createLinearGradient(r.x, r.y, r.x - dx, r.y - r.len);
-                    grad.addColorStop(0, `rgba(${rainRgb}, ${r.alpha})`);
-                    grad.addColorStop(1, `rgba(${rainRgb}, 0)`);
+                    const top = -r.len - 20;
+                    const bottom = h + r.len + 20;
+                    if (r.y > bottom) {
+                        r.y = top + ((r.y - bottom) % (bottom - top));
+                        r.x = wrapValue(r.x + rand(-w * 0.45, w * 0.45), -padX, w + padX);
+                    }
+                    r.x = wrapValue(r.x, -padX, w + padX);
 
-                    ctx.strokeStyle = grad;
-                    ctx.lineWidth = r.width;
+                    buckets[r.bucket].push(r);
+                }
+
+                ctx.lineCap = 'round';
+                for (let b = 0; b < 3; b++) {
+                    const group = buckets[b];
+                    if (!group.length) continue;
+                    const baseAlpha = bucketAlphas[b];
+                    const baseWidth = bucketWidths[b];
+
                     ctx.beginPath();
-                    ctx.moveTo(r.x, r.y);
-                    ctx.lineTo(r.x - dx, r.y - r.len);
+                    for (let i = 0; i < group.length; i++) {
+                        const r = group[i];
+                        const dx = (vx / r.vy) * r.len;
+                        ctx.moveTo(r.x - dx, r.y - r.len);
+                        ctx.lineTo(r.x - dx * 0.55, r.y - r.len * 0.55);
+                    }
+                    ctx.strokeStyle = `rgba(${rainRgb}, ${baseAlpha * 0.25})`;
+                    ctx.lineWidth = baseWidth * 0.72;
                     ctx.stroke();
-                });
+
+                    ctx.beginPath();
+                    for (let i = 0; i < group.length; i++) {
+                        const r = group[i];
+                        const dx = (vx / r.vy) * r.len;
+                        ctx.moveTo(r.x - dx * 0.55, r.y - r.len * 0.55);
+                        ctx.lineTo(r.x - dx * 0.22, r.y - r.len * 0.22);
+                    }
+                    ctx.strokeStyle = `rgba(${rainRgb}, ${baseAlpha * 0.62})`;
+                    ctx.lineWidth = baseWidth * 0.88;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    for (let i = 0; i < group.length; i++) {
+                        const r = group[i];
+                        const dx = (vx / r.vy) * r.len;
+                        ctx.moveTo(r.x - dx * 0.22, r.y - r.len * 0.22);
+                        ctx.lineTo(r.x, r.y);
+                    }
+                    ctx.strokeStyle = `rgba(${rainRgb}, ${baseAlpha})`;
+                    ctx.lineWidth = baseWidth;
+                    ctx.stroke();
+                }
             };
 
             stepRain(scene.backParticles, backCtx, false);
@@ -631,43 +846,38 @@
             for (let i = scene.splashes.length - 1; i >= 0; i--) {
                 const sp = scene.splashes[i];
                 sp.r += 34 * dt;
-                const ratio = 1 - sp.r / sp.maxR;
-                if (ratio <= 0) {
+                const progress = sp.r / sp.maxR;
+                if (progress >= 1) {
                     scene.splashes.splice(i, 1);
                     continue;
                 }
-                backCtx.strokeStyle = `rgba(${rainRgb}, ${sp.alpha * ratio})`;
+                const fade = Math.sin((1 - progress) * Math.PI * 0.5);
+                backCtx.strokeStyle = `rgba(${rainRgb}, ${sp.alpha * fade})`;
                 backCtx.lineWidth = 1;
                 backCtx.beginPath();
                 backCtx.ellipse(sp.x, sp.y, sp.r, sp.r * 0.32, 0, 0, Math.PI * 2);
                 backCtx.stroke();
             }
 
+            const dropletSprite = getDropletSprite();
             scene.droplets.forEach((d) => {
-                d.life += dt;
-                d.y += d.vy * dt;
-                if (d.life >= d.maxLife) {
-                    Object.assign(d, createLensDroplet(w, h));
-                    d.life = 0;
+                if (d.delay > 0) {
+                    d.delay -= dt;
+                    return;
                 }
+                d.life += dt;
+                if (d.life >= d.maxLife) {
+                    Object.assign(d, createLensDroplet(w, h, false));
+                    return;
+                }
+                d.y += d.vy * dt;
                 const progress = d.life / d.maxLife;
-                const a = Math.sin(progress * Math.PI) * 0.16;
-                const grad = frontCtx.createRadialGradient(
-                    d.x - d.r * 0.3,
-                    d.y - d.r * 0.3,
-                    d.r * 0.1,
-                    d.x,
-                    d.y,
-                    d.r
-                );
-                grad.addColorStop(0, `rgba(224, 242, 254, ${a * 1.4})`);
-                grad.addColorStop(0.7, `rgba(147, 197, 253, ${a * 0.5})`);
-                grad.addColorStop(1, 'rgba(147, 197, 253, 0)');
-                frontCtx.fillStyle = grad;
-                frontCtx.beginPath();
-                frontCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-                frontCtx.fill();
+                const a = Math.sin(progress * Math.PI) * 0.2;
+                const size = d.r * 2;
+                frontCtx.globalAlpha = a;
+                frontCtx.drawImage(dropletSprite, d.x - d.r, d.y - d.r, size, size);
             });
+            frontCtx.globalAlpha = 1;
 
             if (mode === 'storm') {
                 scene.nextLightning -= dt;
@@ -682,7 +892,9 @@
                     if (t >= 1) {
                         scene.lightning = null;
                     } else {
-                        const flicker = t < 0.2 ? 1 : (t < 0.35 ? 0.35 : (t < 0.5 ? 0.85 : Math.max(0, 1 - (t - 0.5) * 2)));
+                        const flicker = t < 0.2
+                            ? 1
+                            : (t < 0.35 ? 0.35 : (t < 0.5 ? 0.85 : Math.max(0, 1 - (t - 0.5) * 2)));
                         backCtx.save();
                         backCtx.lineCap = 'round';
                         bolt.segments.forEach((seg) => {
@@ -709,7 +921,9 @@
                     backCtx.fillRect(0, 0, w, h);
                     frontCtx.fillStyle = `rgba(233, 213, 255, ${scene.flashAlpha * 0.55})`;
                     frontCtx.fillRect(0, 0, w, h);
-                    scene.flashAlpha = Math.max(0, scene.flashAlpha - dt * 0.42);
+                    scene.flashAlpha *= Math.exp(-dt * 4.5);
+                } else {
+                    scene.flashAlpha = 0;
                 }
             }
         } else if (mode === 'snow') {
@@ -717,10 +931,14 @@
 
             scene.backParticles.forEach((s) => {
                 s.y += s.vy * dt;
-                s.x += (windDrift + Math.sin(state.elapsed * s.swaySpeed + s.phase) * s.swayAmp) * dt;
-                if (s.y > h + 10) { s.y = -10; s.x = rand(-40, w + 40); }
-                if (s.x > w + 20) s.x = -20;
-                if (s.x < -20) s.x = w + 20;
+                s.bx = wrapValue(s.bx + windDrift * dt, -s.padX, w + s.padX);
+
+                if (s.y > h + s.padY) {
+                    s.y = -s.padY + ((s.y - (h + s.padY)) % (h + s.padY * 2));
+                    s.bx = wrapValue(s.bx + rand(-w * 0.35, w * 0.35), -s.padX, w + s.padX);
+                }
+
+                s.x = s.bx + Math.sin(state.elapsed * s.swaySpeed + s.phase) * s.swayAmp;
 
                 backCtx.fillStyle = `rgba(226, 242, 255, ${s.alpha})`;
                 backCtx.beginPath();
@@ -728,22 +946,28 @@
                 backCtx.fill();
             });
 
+            const snowFrontSprite = getRadialSprite('snow-front', 48, [
+                [0, 'rgba(240, 249, 255, 1)'],
+                [0.55, 'rgba(186, 230, 253, 0.5)'],
+                [1, 'rgba(186, 230, 253, 0)']
+            ]);
+
             scene.frontParticles.forEach((s) => {
                 s.y += s.vy * dt;
-                s.x += (windDrift * 1.3 + Math.sin(state.elapsed * s.swaySpeed + s.phase) * s.swayAmp) * dt;
-                if (s.y > h + 24) { s.y = -24; s.x = rand(-40, w + 40); }
-                if (s.x > w + 30) s.x = -30;
-                if (s.x < -30) s.x = w + 30;
+                s.bx = wrapValue(s.bx + windDrift * 1.3 * dt, -s.padX, w + s.padX);
 
-                const grad = frontCtx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-                grad.addColorStop(0, `rgba(240, 249, 255, ${s.alpha})`);
-                grad.addColorStop(0.55, `rgba(186, 230, 253, ${s.alpha * 0.5})`);
-                grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
-                frontCtx.fillStyle = grad;
-                frontCtx.beginPath();
-                frontCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-                frontCtx.fill();
+                if (s.y > h + s.padY) {
+                    s.y = -s.padY + ((s.y - (h + s.padY)) % (h + s.padY * 2));
+                    s.bx = wrapValue(s.bx + rand(-w * 0.35, w * 0.35), -s.padX, w + s.padX);
+                }
+
+                s.x = s.bx + Math.sin(state.elapsed * s.swaySpeed + s.phase) * s.swayAmp;
+
+                const d = s.r * 2;
+                frontCtx.globalAlpha = s.alpha;
+                frontCtx.drawImage(snowFrontSprite, s.x - s.r, s.y - s.r, d, d);
             });
+            frontCtx.globalAlpha = 1;
         }
     }
 
@@ -753,7 +977,7 @@
             return;
         }
         if (!state.lastTime) state.lastTime = timestamp;
-        const dt = Math.min(0.05, Math.max(0.001, (timestamp - state.lastTime) / 1000));
+        const dt = Math.min(0.033, Math.max(0.001, (timestamp - state.lastTime) / 1000));
         state.lastTime = timestamp;
 
         updateAndDraw(dt);
@@ -766,7 +990,15 @@
             clearTimeout(state.stopTimeout);
             state.stopTimeout = null;
         }
-        document.body.classList.add('weather-fx-active');
+        if (!state.sceneBuilt) {
+            rebuildScene();
+        }
+        updateAndDraw(0);
+        requestAnimationFrame(() => {
+            if (state.enabled) {
+                document.body.classList.add('weather-fx-active');
+            }
+        });
         if (!state.rafId && !document.hidden) {
             state.lastTime = 0;
             state.rafId = requestAnimationFrame(loop);
@@ -774,7 +1006,11 @@
     }
 
     function stopAnimation() {
-        document.body.classList.remove('weather-fx-active');
+        document.body.classList.remove('weather-fx-active', 'weather-fx-switching');
+        if (state.switchTimeout) {
+            clearTimeout(state.switchTimeout);
+            state.switchTimeout = null;
+        }
         if (state.stopTimeout) clearTimeout(state.stopTimeout);
         state.stopTimeout = setTimeout(() => {
             if (!state.enabled && state.rafId) {
@@ -788,7 +1024,32 @@
         }, 560);
     }
 
-    function applyWeatherPayload(payload) {
+    function transitionSceneSmoothly(applyNextState) {
+        if (!state.enabled || !state.sceneBuilt) {
+            applyNextState();
+            rebuildScene();
+            if (state.enabled) updateAndDraw(0);
+            return;
+        }
+
+        if (state.switchTimeout) {
+            clearTimeout(state.switchTimeout);
+            state.switchTimeout = null;
+        }
+
+        document.body.classList.add('weather-fx-switching');
+        state.switchTimeout = setTimeout(() => {
+            state.switchTimeout = null;
+            applyNextState();
+            rebuildScene();
+            updateAndDraw(0);
+            requestAnimationFrame(() => {
+                document.body.classList.remove('weather-fx-switching');
+            });
+        }, 360);
+    }
+
+    function applyWeatherPayload(payload, allowTransition) {
         const mapped = mapWeatherCode(payload.code, payload.isDay === 1);
         state.liveMode = mapped.mode;
         state.temp = Math.round(payload.temp);
@@ -796,11 +1057,27 @@
         state.windSpeed = typeof payload.windSpeed === 'number' ? payload.windSpeed : 6;
 
         if (!state.previewMode) {
-            const changed = state.mode !== mapped.mode || state.intensity !== mapped.intensity;
-            state.mode = mapped.mode;
-            state.label = mapped.label;
-            state.intensity = mapped.intensity;
-            if (changed) rebuildScene();
+            const modeChanged = state.mode !== mapped.mode;
+            const intensityShifted = Math.abs(state.intensity - mapped.intensity) > 0.2;
+
+            if (modeChanged && allowTransition) {
+                transitionSceneSmoothly(() => {
+                    state.mode = mapped.mode;
+                    state.label = mapped.label;
+                    state.intensity = mapped.intensity;
+                });
+            } else {
+                state.mode = mapped.mode;
+                state.label = mapped.label;
+                state.intensity = mapped.intensity;
+                if ((modeChanged || intensityShifted) && state.sceneBuilt) {
+                    if (allowTransition) {
+                        transitionSceneSmoothly(() => {});
+                    } else {
+                        rebuildScene();
+                    }
+                }
+            }
         }
         updateToggleUI();
     }
@@ -819,11 +1096,8 @@
 
     async function fetchLiveWeather(force) {
         const cached = loadCachedWeather();
-        if (cached) {
-            applyWeatherPayload(cached);
-            if (!force && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-                return;
-            }
+        if (cached && !force && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+            return;
         }
 
         try {
@@ -840,7 +1114,7 @@
                 windSpeed: data.current.wind_speed_10m
             };
             localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify(payload));
-            applyWeatherPayload(payload);
+            applyWeatherPayload(payload, true);
         } catch {
             updateToggleUI();
         }
@@ -929,31 +1203,48 @@
             state.previewMode = null;
             const cached = loadCachedWeather();
             if (cached) {
-                applyWeatherPayload(cached);
+                applyWeatherPayload(cached, true);
             } else {
-                state.mode = state.liveMode;
-                state.label = (MODE_META[state.mode] || MODE_META.cloudy).label;
-                state.intensity = 1;
-                rebuildScene();
+                transitionSceneSmoothly(() => {
+                    state.mode = state.liveMode;
+                    state.label = (MODE_META[state.mode] || MODE_META.cloudy).label;
+                    state.intensity = 1;
+                });
                 updateToggleUI();
             }
             return;
         }
         if (!MODE_META[mode]) return;
-        state.previewMode = mode;
-        state.mode = mode;
-        state.label = MODE_META[mode].label;
-        state.intensity = mode === 'storm' ? 1.2 : 1;
-        state.isDay = mode !== 'clear-night';
-        rebuildScene();
-        if (!state.enabled) setEnabled(true);
-        else updateToggleUI();
+        const applyPreview = () => {
+            state.previewMode = mode;
+            state.mode = mode;
+            state.label = MODE_META[mode].label;
+            state.intensity = mode === 'storm' ? 1.2 : 1;
+            state.isDay = mode !== 'clear-night';
+        };
+        if (!state.enabled) {
+            applyPreview();
+            rebuildScene();
+            setEnabled(true);
+        } else {
+            transitionSceneSmoothly(() => {
+                applyPreview();
+                updateToggleUI();
+            });
+        }
     }
 
     let resizeTimer = null;
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(resizeCanvases, 140);
+        resizeTimer = setTimeout(handleViewportResize, 160);
+    });
+
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+            const dims = measureCanvasDimensions();
+            applyCanvasSize(dims.width, dims.height, false);
+        }, 250);
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -974,19 +1265,23 @@
             }
         } else if (e.key === STORAGE_CACHE_KEY && e.newValue) {
             try {
-                applyWeatherPayload(JSON.parse(e.newValue));
+                applyWeatherPayload(JSON.parse(e.newValue), true);
             } catch {}
         }
     });
 
     function init() {
+        const cached = loadCachedWeather();
+        if (cached) {
+            applyWeatherPayload(cached, false);
+        }
         ensureCanvases();
         renderToggleControls();
-        fetchLiveWeather(false);
-        setInterval(() => fetchLiveWeather(true), 30 * 60 * 1000);
         if (state.enabled) {
             startAnimation();
         }
+        fetchLiveWeather(false);
+        setInterval(() => fetchLiveWeather(true), 30 * 60 * 1000);
     }
 
     if (document.readyState === 'loading') {

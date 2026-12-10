@@ -16,6 +16,13 @@
 </head>
 <body>
     <header class="top-nav fade-in">
+        <div class="top-nav-left">
+            <button id="backToGridBtn" class="nav-btn top-back-btn" data-tooltip="Вернуться к списку томов">
+                <i class="bx bx-left-arrow-alt"></i>
+                <span>Назад к выбору</span>
+            </button>
+        </div>
+
         <div class="top-nav-controls">
             <button id="downloadAllBtn" class="nav-btn action-btn" data-tooltip="Скачать все тома в .txt">
                 <i class="bx bx-download"></i>
@@ -24,6 +31,10 @@
             <button id="themeToggle" class="theme-toggle" data-tooltip="Переключить тему" aria-label="Переключить тему">
                 <i class="bx bx-sun"></i>
             </button>
+        </div>
+
+        <div id="readingProgressBar" class="reading-progress-bar" aria-hidden="true">
+            <div id="readingProgressFill" class="reading-progress-fill"></div>
         </div>
     </header>
 
@@ -36,11 +47,6 @@
             </div>
 
             <div id="volumeContentState" style="display: none;">
-                <button id="backToGridBtn" class="nav-btn prev-chapter-btn mb-20 fade-in" data-tooltip="Вернуться к списку томов">
-                    <i class="bx bx-left-arrow-alt"></i>
-                    <span>Назад к выбору</span>
-                </button>
-
                 <header class="volume-header fade-in">
                     <div class="volume-poster-container">
                         <div class="skeleton poster-skeleton"></div>
@@ -72,6 +78,10 @@
             </div>
         </article>
     </main>
+
+    <button id="scrollTopBtn" class="scroll-top-btn" data-tooltip="Наверх" aria-label="Наверх">
+        <i class="bx bx-up-arrow-alt"></i>
+    </button>
 
     <div id="imageModal" class="image-modal" aria-hidden="true">
         <button id="closeModalBtn" class="modal-close-btn" data-tooltip="Закрыть (Esc)" aria-label="Закрыть">

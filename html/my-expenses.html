@@ -87,6 +87,17 @@
                             <strong id="display-expense" class="minus">-0 ₴</strong>
                         </div>
                     </div>
+                    <div id="hidden-summary" class="hidden-summary" aria-live="polite">
+                        <div class="hidden-summary-inner">
+                            <span class="hidden-summary-text">
+                                <i class='bx bx-hide'></i>
+                                Скрыто: <strong id="hidden-amount">0 ₴</strong>
+                            </span>
+                            <button type="button" id="reset-hidden-btn" class="reset-hidden-btn" title="Показать все скрытые категории">
+                                Показать всё
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -103,8 +114,7 @@
 
                 <div class="card stats-container">
                     <h3 id="stats-title">Расходы: Весь месяц</h3>
-                    <div id="categories-stats">
-                        </div>
+                    <div id="categories-stats"></div>
                 </div>
             </div>
         </div>

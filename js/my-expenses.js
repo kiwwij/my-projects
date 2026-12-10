@@ -68,7 +68,6 @@ if (localStorage.getItem('finance_unlocked') !== 'true') {
     input.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') checkPassword();
     });
-
 }
 
 const balanceEl = document.getElementById('display-balance');
@@ -83,6 +82,9 @@ const statsTitle = document.getElementById('stats-title');
 const themeToggle = document.getElementById('theme-toggle');
 const incomeLabel = incomeEl.previousElementSibling;
 const globalSavingsEl = document.getElementById('global-savings');
+const hiddenSummaryEl = document.getElementById('hidden-summary');
+const hiddenAmountEl = document.getElementById('hidden-amount');
+const resetHiddenBtn = document.getElementById('reset-hidden-btn');
 
 const categoryConfig = {
     food: { label: 'Продукты', icon: 'bx-baguette', color: 'cat-food' },
@@ -101,12 +103,40 @@ const categoryConfig = {
     other: { label: 'Другое', icon: 'bx-question-mark', color: 'cat-other' }
 };
 
-let currentDate = new Date(); 
-let currentWeek = 'all';
+const HIDEABLE_CATEGORIES = new Set(['tech', 'services', 'clothes', 'health', 'barber', 'games']);
+const MIN_YEAR = 2026;
+const MIN_MONTH = 0;
+const MIN_WEEK = 1;
+const MAX_WEEK = 6;
 
-function init() {
+const nowInit = new Date();
+let currentDate = new Date(nowInit.getFullYear(), nowInit.getMonth(), 1);
+let currentWeek = 'all';
+let isAnimating = false;
+
+const hiddenCategories = new Set();
+
+let displayedValues = { income: 0, expense: 0, balance: 0 };
+let balanceAnimFrame = null;
+
+function resetHiddenCategories() {
+    hiddenCategories.clear();
+}
+
+function getCurrentMonthKey() {
+    const year = currentDate.getFullYear();
+    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+    return `${year}-${month}`;
+}
+
+function isAtMinMonth() {
+    return currentDate.getFullYear() <= MIN_YEAR && currentDate.getMonth() <= MIN_MONTH;
+}
+
+function init(animateNumbers = false) {
     updateMonthLabel();
-    render();
+    syncWeekButtonsUI();
+    render(animateNumbers);
     renderGlobalSavings();
 }
 
@@ -115,83 +145,112 @@ function updateMonthLabel() {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
     currentMonthLabel.innerText = `${monthNames[month]} ${year}`;
-    
-    if (year <= 2026 && month <= 0) {
-        prevMonthBtn.disabled = true;
-    } else {
-        prevMonthBtn.disabled = false;
-    }
+    prevMonthBtn.disabled = isAtMinMonth();
 }
 
-function render() {
-    statsContainer.innerHTML = '';
-    
-    const year = currentDate.getFullYear();
-    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-    const key = `${year}-${month}`;
+function syncWeekButtonsUI() {
+    weekBtns.forEach(btn => {
+        const isActive = btn.dataset.week === currentWeek;
+        btn.classList.toggle('active', isActive);
+        if (isActive) {
+            btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+    });
+    statsTitle.innerText = currentWeek === 'all' ? 'Расходы: Весь месяц' : `Расходы: Неделя ${currentWeek}`;
+}
 
+function calculateViewData() {
+    const key = getCurrentMonthKey();
     const monthData = (typeof database !== 'undefined' && database[key]) ? database[key] : null;
 
     if (!monthData) {
-        setValues(0, 0);
-        statsContainer.innerHTML = `<div style="text-align:center; opacity:0.5; margin-top:20px;"><p>Нет данных (${key})</p></div>`;
-        return;
+        return {
+            hasData: false,
+            key,
+            startBalanceForView: 0,
+            visibleExpensesForView: 0,
+            hiddenAffectingBalance: 0,
+            categoriesForView: {}
+        };
     }
 
     const totalMonthIncome = (monthData.income.fix || 0) + (monthData.income.extra || 0);
 
     let startBalanceForView = totalMonthIncome;
-    let expensesForView = 0; 
+    let visibleExpensesForView = 0;
+    let hiddenAffectingBalance = 0;
     let categoriesForView = {};
 
     if (currentWeek === 'all') {
         incomeLabel.innerText = "Доход";
         startBalanceForView = totalMonthIncome;
-        
+
         ['1', '2', '3', '4', '5', '6'].forEach(w => {
-            const weekStats = getWeekStats(monthData, w);
-            expensesForView += weekStats.total;
+            const weekStats = getWeekStats(monthData, w, hiddenCategories);
+            visibleExpensesForView += weekStats.visibleTotal;
+            hiddenAffectingBalance += weekStats.hiddenTotal;
             mergeCategories(categoriesForView, weekStats.categories);
         });
-
     } else {
-        
-        const weekNum = parseInt(currentWeek);
-        let previousExpenses = 0;
+        const weekNum = parseInt(currentWeek, 10);
+        let previousVisibleExpenses = 0;
+        let previousHiddenExpenses = 0;
 
         for (let i = 1; i < weekNum; i++) {
-            const weekStats = getWeekStats(monthData, i.toString());
-            previousExpenses += weekStats.total;
+            const weekStats = getWeekStats(monthData, i.toString(), hiddenCategories);
+            previousVisibleExpenses += weekStats.visibleTotal;
+            previousHiddenExpenses += weekStats.hiddenTotal;
         }
 
-        startBalanceForView = totalMonthIncome - previousExpenses;
-        
+        startBalanceForView = totalMonthIncome - previousVisibleExpenses;
         incomeLabel.innerText = weekNum === 1 ? "Доход" : "На начало недели";
 
-        const currentWeekStats = getWeekStats(monthData, currentWeek);
-        expensesForView = currentWeekStats.total;
+        const currentWeekStats = getWeekStats(monthData, currentWeek, hiddenCategories);
+        visibleExpensesForView = currentWeekStats.visibleTotal;
+        hiddenAffectingBalance = previousHiddenExpenses + currentWeekStats.hiddenTotal;
         categoriesForView = currentWeekStats.categories;
     }
 
-    setValues(startBalanceForView, expensesForView);
-    renderStats(categoriesForView, expensesForView);
+    return {
+        hasData: true,
+        key,
+        startBalanceForView,
+        visibleExpensesForView,
+        hiddenAffectingBalance,
+        categoriesForView
+    };
+}
+
+function render(animateNumbers = false) {
+    statsContainer.innerHTML = '';
+    const view = calculateViewData();
+
+    if (!view.hasData) {
+        setValues(0, 0, animateNumbers);
+        updateHiddenSummary(0);
+        statsContainer.innerHTML = `<div style="text-align:center; opacity:0.5; margin-top:20px;"><p>Нет данных (${view.key})</p></div>`;
+        return;
+    }
+
+    setValues(view.startBalanceForView, view.visibleExpensesForView, animateNumbers);
+    updateHiddenSummary(view.hiddenAffectingBalance);
+    renderStats(view.categoriesForView, view.visibleExpensesForView);
 }
 
 function renderGlobalSavings() {
-    if (!globalSavingsEl) return;
+    if (!globalSavingsEl || typeof database === 'undefined') return;
 
     let totalSaved = 0;
-    
     const now = new Date();
     const currentRealYear = now.getFullYear();
     const currentRealMonth = now.getMonth() + 1;
 
     for (const key in database) {
         const [yearStr, monthStr] = key.split('-');
-        const year = parseInt(yearStr);
-        const month = parseInt(monthStr);
+        const year = parseInt(yearStr, 10);
+        const month = parseInt(monthStr, 10);
 
-        if (year < 2026) continue;
+        if (year < MIN_YEAR) continue;
         if (year > currentRealYear) continue;
         if (year === currentRealYear && month > currentRealMonth) continue;
 
@@ -211,15 +270,12 @@ function renderGlobalSavings() {
     }
 
     globalSavingsEl.innerText = `${totalSaved.toFixed(0)} ₴`;
-    if (totalSaved >= 0) {
-        globalSavingsEl.style.color = 'var(--success)';
-    } else {
-        globalSavingsEl.style.color = 'var(--danger)';
-    }
+    globalSavingsEl.style.color = totalSaved >= 0 ? 'var(--success)' : 'var(--danger)';
 }
 
-function getWeekStats(monthData, weekKey) {
-    let total = 0;
+function getWeekStats(monthData, weekKey, hiddenSet = new Set()) {
+    let visibleTotal = 0;
+    let hiddenTotal = 0;
     let cats = {};
     
     if (monthData.weeks && monthData.weeks[weekKey]) {
@@ -227,11 +283,16 @@ function getWeekStats(monthData, weekKey) {
             if (amount > 0) {
                 if (!cats[cat]) cats[cat] = 0;
                 cats[cat] += amount;
-                total += amount;
+
+                if (hiddenSet.has(cat)) {
+                    hiddenTotal += amount;
+                } else {
+                    visibleTotal += amount;
+                }
             }
         }
     }
-    return { total: total, categories: cats };
+    return { visibleTotal, hiddenTotal, categories: cats };
 }
 
 function mergeCategories(target, source) {
@@ -241,15 +302,84 @@ function mergeCategories(target, source) {
     }
 }
 
-function setValues(income, expense) {
-    const balance = income - expense;
-    incomeEl.innerText = `+${income.toFixed(0)} ₴`; 
-    expenseEl.innerText = `-${expense.toFixed(2)} ₴`;
-    balanceEl.innerText = `${balance.toFixed(2)} ₴`;
-    balanceEl.style.color = balance >= 0 ? 'var(--success)' : 'var(--danger)';
+function formatIncomeValue(val) {
+    const clean = Math.abs(val) < 0.005 ? 0 : val;
+    return Math.abs(clean % 1) < 0.005 ? clean.toFixed(0) : clean.toFixed(2);
 }
 
-function renderStats(categories, totalExpenses) {
+function applyFormattedValues(income, expense, balance) {
+    const cleanExp = Math.abs(expense) < 0.005 ? 0 : expense;
+    const cleanBal = Math.abs(balance) < 0.005 ? 0 : balance;
+    const signIncome = income >= 0 ? '+' : '';
+
+    incomeEl.innerText = `${signIncome}${formatIncomeValue(income)} ₴`;
+    expenseEl.innerText = `-${cleanExp.toFixed(2)} ₴`;
+    balanceEl.innerText = `${cleanBal.toFixed(2)} ₴`;
+    balanceEl.style.color = cleanBal >= 0 ? 'var(--success)' : 'var(--danger)';
+}
+
+function pulseElement(el) {
+    el.classList.remove('value-pulse');
+    void el.offsetWidth;
+    el.classList.add('value-pulse');
+}
+
+function setValues(income, expense, animate = false) {
+    const targetBalance = income - expense;
+
+    if (balanceAnimFrame) {
+        cancelAnimationFrame(balanceAnimFrame);
+        balanceAnimFrame = null;
+    }
+
+    if (!animate) {
+        displayedValues = { income, expense, balance: targetBalance };
+        applyFormattedValues(income, expense, targetBalance);
+        return;
+    }
+
+    const startValues = { ...displayedValues };
+    const duration = 300;
+    const startTime = performance.now();
+
+    if (Math.abs(startValues.balance - targetBalance) > 0.005) pulseElement(balanceEl);
+    if (Math.abs(startValues.expense - expense) > 0.005) pulseElement(expenseEl);
+    if (Math.abs(startValues.income - income) > 0.005) pulseElement(incomeEl);
+
+    function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        const curIncome = startValues.income + (income - startValues.income) * eased;
+        const curExpense = startValues.expense + (expense - startValues.expense) * eased;
+        const curBalance = startValues.balance + (targetBalance - startValues.balance) * eased;
+
+        applyFormattedValues(curIncome, curExpense, curBalance);
+
+        if (progress < 1) {
+            balanceAnimFrame = requestAnimationFrame(step);
+        } else {
+            displayedValues = { income, expense, balance: targetBalance };
+            applyFormattedValues(income, expense, targetBalance);
+            balanceAnimFrame = null;
+        }
+    }
+
+    balanceAnimFrame = requestAnimationFrame(step);
+}
+
+function updateHiddenSummary(hiddenTotal) {
+    if (!hiddenSummaryEl || !hiddenAmountEl) return;
+
+    if (hiddenTotal > 0.005) {
+        hiddenAmountEl.innerText = `${hiddenTotal.toFixed(2)} ₴`;
+        hiddenSummaryEl.classList.add('visible');
+    } else {
+        hiddenSummaryEl.classList.remove('visible');
+    }
+}
+
+function renderStats(categories, visibleTotalExpenses) {
     const sortedCats = Object.keys(categories).sort((a, b) => categories[b] - categories[a]);
 
     if (sortedCats.length === 0) {
@@ -259,31 +389,175 @@ function renderStats(categories, totalExpenses) {
 
     sortedCats.forEach(cat => {
         const amount = categories[cat];
-        const percentage = totalExpenses > 0 ? (amount / totalExpenses) * 100 : 0;
+        const isHideable = HIDEABLE_CATEGORIES.has(cat);
+        const isHidden = isHideable && hiddenCategories.has(cat);
+        const percentage = (!isHidden && visibleTotalExpenses > 0)
+            ? (amount / visibleTotalExpenses) * 100
+            : 0;
         const config = categoryConfig[cat] || categoryConfig.other;
 
         const el = document.createElement('div');
-        el.className = 'stat-item';
+        el.className = `stat-item${isHidden ? ' is-hidden' : ''}`;
+        el.dataset.cat = cat;
+        el.dataset.amount = amount;
+
+        const eyeButtonHtml = isHideable
+            ? `<button type="button"
+                    class="eye-toggle-btn${isHidden ? ' is-hidden' : ''}"
+                    data-cat="${cat}"
+                    aria-pressed="${isHidden}"
+                    aria-label="${isHidden ? 'Показать категорию в балансе' : 'Скрыть категорию из баланса'}"
+                    title="${isHidden ? 'Показать в балансе' : 'Скрыть из баланса'}">
+                    <i class='bx ${isHidden ? 'bx-hide' : 'bx-show'}'></i>
+               </button>`
+            : '';
+
+        const percentText = isHidden ? '(скрыто)' : `(${Math.round(percentage)}%)`;
+
         el.innerHTML = `
             <div class="stat-header">
-                <span><i class='bx ${config.icon}'></i> ${config.label}</span>
-                <span>${amount.toFixed(2)} ₴ (${Math.round(percentage)}%)</span>
+                <span class="stat-label-group">
+                    <span class="stat-label-text">
+                        <i class='bx ${config.icon}'></i> ${config.label}
+                    </span>
+                    ${eyeButtonHtml}
+                </span>
+                <span class="stat-value-group">
+                    <span class="stat-amount-text">${amount.toFixed(2)} ₴</span>
+                    <span class="stat-percent">${percentText}</span>
+                </span>
             </div>
             <div class="progress-bar-bg">
-                <div class="progress-bar-fill ${config.color}" style="width: ${percentage}%"></div>
+                <div class="progress-bar-fill ${config.color}" style="width: 0%"></div>
             </div>
         `;
+
         statsContainer.appendChild(el);
+
+        requestAnimationFrame(() => {
+            const fill = el.querySelector('.progress-bar-fill');
+            if (fill) {
+                fill.style.width = `${percentage}%`;
+            }
+        });
     });
+}
+
+function updateStatsInPlace(changedCat = null) {
+    const view = calculateViewData();
+    setValues(view.startBalanceForView, view.visibleExpensesForView, true);
+    updateHiddenSummary(view.hiddenAffectingBalance);
+
+    const items = statsContainer.querySelectorAll('.stat-item');
+    items.forEach(item => {
+        const cat = item.dataset.cat;
+        const amount = parseFloat(item.dataset.amount) || 0;
+        const isHideable = HIDEABLE_CATEGORIES.has(cat);
+        const isHidden = isHideable && hiddenCategories.has(cat);
+        const percentage = (!isHidden && view.visibleExpensesForView > 0)
+            ? (amount / view.visibleExpensesForView) * 100
+            : 0;
+
+        item.classList.toggle('is-hidden', isHidden);
+
+        const percentEl = item.querySelector('.stat-percent');
+        if (percentEl) {
+            percentEl.innerText = isHidden ? '(скрыто)' : `(${Math.round(percentage)}%)`;
+        }
+
+        const fillEl = item.querySelector('.progress-bar-fill');
+        if (fillEl) {
+            fillEl.style.width = `${percentage}%`;
+        }
+
+        const eyeBtn = item.querySelector('.eye-toggle-btn');
+        if (eyeBtn) {
+            eyeBtn.classList.toggle('is-hidden', isHidden);
+            eyeBtn.setAttribute('aria-pressed', String(isHidden));
+            eyeBtn.setAttribute('aria-label', isHidden ? 'Показать категорию в балансе' : 'Скрыть категорию из баланса');
+            eyeBtn.title = isHidden ? 'Показать в балансе' : 'Скрыть из баланса';
+
+            const icon = eyeBtn.querySelector('i');
+            if (icon) {
+                icon.className = `bx ${isHidden ? 'bx-hide' : 'bx-show'}`;
+            }
+
+            if (changedCat === cat || changedCat === 'all') {
+                eyeBtn.classList.remove('icon-pop');
+                void eyeBtn.offsetWidth;
+                eyeBtn.classList.add('icon-pop');
+            }
+        }
+    });
+}
+
+function toggleCategoryVisibility(cat) {
+    if (!HIDEABLE_CATEGORIES.has(cat)) return;
+
+    if (hiddenCategories.has(cat)) {
+        hiddenCategories.delete(cat);
+    } else {
+        hiddenCategories.add(cat);
+    }
+
+    updateStatsInPlace(cat);
+}
+
+statsContainer.addEventListener('click', (e) => {
+    const eyeBtn = e.target.closest('.eye-toggle-btn');
+    if (!eyeBtn) return;
+    toggleCategoryVisibility(eyeBtn.dataset.cat);
+});
+
+if (resetHiddenBtn) {
+    resetHiddenBtn.addEventListener('click', () => {
+        resetHiddenCategories();
+        updateStatsInPlace('all');
+    });
+}
+
+function switchWeekWithAnimation(targetWeek, direction = 0) {
+    if (targetWeek === currentWeek || isAnimating) return;
+
+    if (direction === 0) {
+        currentWeek = targetWeek;
+        syncWeekButtonsUI();
+        render(true);
+        return;
+    }
+
+    isAnimating = true;
+    const outClass = direction === 1 ? 'week-slide-out-left' : 'week-slide-out-right';
+    const inClass = direction === 1 ? 'week-slide-in-right' : 'week-slide-in-left';
+
+    statsContainer.classList.remove('week-slide-out-left', 'week-slide-out-right', 'week-slide-in-left', 'week-slide-in-right');
+    statsContainer.classList.add(outClass);
+
+    setTimeout(() => {
+        currentWeek = targetWeek;
+        syncWeekButtonsUI();
+        render(true);
+
+        statsContainer.classList.remove(outClass);
+        statsContainer.classList.add(inClass);
+
+        setTimeout(() => {
+            statsContainer.classList.remove(inClass);
+            isAnimating = false;
+        }, 240);
+    }, 170);
 }
 
 weekBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-        weekBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentWeek = btn.dataset.week;
-        statsTitle.innerText = currentWeek === 'all' ? 'Расходы: Весь месяц' : `Расходы: Неделя ${currentWeek}`;
-        render();
+        const targetWeek = btn.dataset.week;
+        if (targetWeek === currentWeek) return;
+
+        let dir = 0;
+        if (currentWeek !== 'all' && targetWeek !== 'all') {
+            dir = parseInt(targetWeek, 10) > parseInt(currentWeek, 10) ? 1 : -1;
+        }
+        switchWeekWithAnimation(targetWeek, dir);
     });
 });
 
@@ -298,9 +572,7 @@ if (localStorage.getItem('theme') === 'dark') {
 themeToggle.addEventListener('click', () => {
     document.body.classList.toggle('dark-mode');
     const isDark = document.body.classList.contains('dark-mode');
-    
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    
     themeToggle.innerHTML = isDark ? "<i class='bx bx-sun'></i>" : "<i class='bx bx-moon'></i>";
 });
 
@@ -313,6 +585,7 @@ const shortMonthNames = ["Янв", "Фев", "Мар", "Апр", "Май", "Ию
 
 function populateCalendar() {
     calendarGrid.innerHTML = '';
+    if (typeof database === 'undefined') return;
     
     const availableKeys = Object.keys(database).sort();
     const realNow = new Date();
@@ -321,8 +594,8 @@ function populateCalendar() {
 
     availableKeys.forEach(key => {
         const [yearStr, monthStr] = key.split('-');
-        const year = parseInt(yearStr);
-        const monthIndex = parseInt(monthStr) - 1; 
+        const year = parseInt(yearStr, 10);
+        const monthIndex = parseInt(monthStr, 10) - 1; 
 
         const btn = document.createElement('button');
         btn.className = 'week-btn'; 
@@ -341,7 +614,6 @@ function populateCalendar() {
             const targetDate = new Date(year, monthIndex, 1);
             const currentMs = currentDate.getTime();
             const targetMs = targetDate.getTime();
-            
             const direction = targetMs > currentMs ? 1 : (targetMs < currentMs ? -1 : 0);
         
             calendarModal.style.display = 'none';
@@ -349,7 +621,8 @@ function populateCalendar() {
             if (direction !== 0) {
                 animateMonthChange(direction, () => {
                     currentDate = targetDate;
-                    init();
+                    resetHiddenCategories();
+                    init(false);
                 });
             }
         });
@@ -379,11 +652,13 @@ function animateMonthChange(direction, updateCallback) {
         updateCallback(); 
         return; 
     }
+    if (isAnimating) return;
 
+    isAnimating = true;
     const outClass = direction === 1 ? 'slide-out-left' : 'slide-out-right';
     const inClass = direction === 1 ? 'slide-in-right' : 'slide-in-left';
 
-    container.classList.remove('slide-out-left', 'slide-out-right', 'slide-in-left', 'slide-in-right');
+    container.classList.remove('slide-out-left', 'slide-out-right', 'slide-in-left', 'slide-in-right', 'swipe-bounce-right');
     container.classList.add(outClass);
 
     setTimeout(() => {
@@ -394,67 +669,123 @@ function animateMonthChange(direction, updateCallback) {
 
         setTimeout(() => {
             container.classList.remove(inClass);
-        }, 300);
-    }, 250);
+            isAnimating = false;
+        }, 280);
+    }, 230);
+}
+
+function triggerBoundaryBounce() {
+    const container = document.querySelector('.content-grid');
+    if (!container || isAnimating) return;
+    isAnimating = true;
+    container.classList.remove('swipe-bounce-right');
+    void container.offsetWidth;
+    container.classList.add('swipe-bounce-right');
+    setTimeout(() => {
+        container.classList.remove('swipe-bounce-right');
+        isAnimating = false;
+    }, 320);
+}
+
+function goToAdjacentMonth(direction, targetWeek = null) {
+    if (direction === -1 && isAtMinMonth()) {
+        triggerBoundaryBounce();
+        return;
+    }
+
+    animateMonthChange(direction, () => {
+        currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + direction, 1);
+        resetHiddenCategories();
+        if (targetWeek !== null) {
+            currentWeek = targetWeek;
+        }
+        init(false);
+    });
 }
 
 prevMonthBtn.addEventListener('click', () => {
-    if (currentDate.getFullYear() <= 2026 && currentDate.getMonth() <= 0) return;
-    
-    animateMonthChange(-1, () => {
-        currentDate.setMonth(currentDate.getMonth() - 1); 
-        init(); 
-    });
+    if (isAtMinMonth()) return;
+    goToAdjacentMonth(-1);
 });
 
-nextMonthBtn.addEventListener('click', () => { 
-    animateMonthChange(1, () => {
-        currentDate.setMonth(currentDate.getMonth() + 1); 
-        init(); 
-    });
+nextMonthBtn.addEventListener('click', () => {
+    goToAdjacentMonth(1);
 });
 
 function initSwipeGestures() {
     let touchStartX = 0; 
     let touchStartY = 0; 
-    let touchEndX = 0; 
-    let touchEndY = 0;
+    let isTracking = false;
+    let touchedSelector = null;
+    let selectorStartScrollLeft = 0;
 
     document.addEventListener('touchstart', e => {
-        if (calendarModal.style.display === 'flex' || e.target.closest('.week-selector')) return;
-        
-        touchStartX = e.changedTouches[0].screenX; 
-        touchStartY = e.changedTouches[0].screenY;
-    }, {passive: true});
+        if (calendarModal.style.display === 'flex' || isAnimating || e.touches.length !== 1) {
+            isTracking = false;
+            return;
+        }
+
+        touchedSelector = e.target.closest('.week-selector');
+        selectorStartScrollLeft = touchedSelector ? touchedSelector.scrollLeft : 0;
+
+        touchStartX = e.changedTouches[0].clientX; 
+        touchStartY = e.changedTouches[0].clientY;
+        isTracking = true;
+    }, { passive: true });
 
     document.addEventListener('touchend', e => {
-        if (calendarModal.style.display === 'flex' || e.target.closest('.week-selector')) return;
-        
-        touchEndX = e.changedTouches[0].screenX; 
-        touchEndY = e.changedTouches[0].screenY;
-        handleSwipe();
-    }, {passive: true});
+        if (!isTracking) return;
+        isTracking = false;
 
-    function handleSwipe() {
-        const diffX = touchEndX - touchStartX; 
+        if (calendarModal.style.display === 'flex' || isAnimating) return;
+
+        const touchEndX = e.changedTouches[0].clientX;
+        const touchEndY = e.changedTouches[0].clientY;
+        const diffX = touchEndX - touchStartX;
         const diffY = touchEndY - touchStartY;
-        
-        if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 60) {
-            if (diffX < 0) {
-                animateMonthChange(1, () => {
-                    currentDate.setMonth(currentDate.getMonth() + 1);
-                    init();
-                });
+
+        if (Math.abs(diffX) <= Math.abs(diffY) || Math.abs(diffX) < 55) return;
+
+        if (touchedSelector) {
+            const scrolled = Math.abs(touchedSelector.scrollLeft - selectorStartScrollLeft) > 5;
+            if (scrolled) return;
+
+            const atLeftEdge = touchedSelector.scrollLeft <= 2;
+            const atRightEdge = touchedSelector.scrollLeft + touchedSelector.clientWidth >= touchedSelector.scrollWidth - 2;
+
+            if (diffX > 0 && !atLeftEdge) return;
+            if (diffX < 0 && !atRightEdge) return;
+        }
+
+        const isSwipeLeft = diffX < 0;
+        const isSwipeRight = diffX > 0;
+
+        if (currentWeek === 'all') {
+            if (isSwipeLeft) {
+                goToAdjacentMonth(1, 'all');
+            } else if (isSwipeRight) {
+                goToAdjacentMonth(-1, 'all');
+            }
+            return;
+        }
+
+        const weekNum = parseInt(currentWeek, 10);
+
+        if (isSwipeLeft) {
+            if (weekNum < MAX_WEEK) {
+                switchWeekWithAnimation(String(weekNum + 1), 1);
             } else {
-                if (currentDate.getFullYear() <= 2026 && currentDate.getMonth() <= 0) return;
-                animateMonthChange(-1, () => {
-                    currentDate.setMonth(currentDate.getMonth() - 1);
-                    init();
-                });
+                goToAdjacentMonth(1, String(MIN_WEEK));
+            }
+        } else if (isSwipeRight) {
+            if (weekNum > MIN_WEEK) {
+                switchWeekWithAnimation(String(weekNum - 1), -1);
+            } else {
+                goToAdjacentMonth(-1, String(MAX_WEEK));
             }
         }
-    }
+    }, { passive: true });
 }
 
 initSwipeGestures();
-init();
+init(false);
